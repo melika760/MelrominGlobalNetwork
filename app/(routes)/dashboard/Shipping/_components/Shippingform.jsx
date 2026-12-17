@@ -186,7 +186,7 @@ onAdd({
   <label>HS code:<Input type="text" className={`${HSHasError && "border-red-500"} mt-2 mb-5`} value={HS} onChange={HSChange} onBlur={HSBlur}/></label>
   {HSHasError && <p className='text-red-500 font-sm mb-5'>Enter your HS Code.</p>}
   <label>Special condition:<Input type="text" className={`${SpecialHasError && "border-red-500"} mt-2 mb-5`} value={Special} onChange={SpecialChange} onBlur={SpecialBlur}/></label>
-  {SpecialHasError && <p className='text-red-500 font-sm mb-5'>Enter any special condition,if there isn't enter N/A.</p>}
+  {SpecialHasError && <p className='text-red-500 font-sm mb-5'>Enter any special condition,if there isn&apos;t enter N/A.</p>}
   <div className='flex flex-col mt-5 mb-8'>
   <label>Delivery date:</label>
   <Popover>
@@ -207,7 +207,7 @@ onAdd({
             mode="single"
             selected={date}
             onSelect={setDate}
-            initialFocus
+            autoFocus
           />
         </PopoverContent>
       </Popover>
@@ -244,7 +244,7 @@ onAdd({
   rows="4"
   placeholder="Enter additional notes about your inquery!"
 ></textarea>
-{NoteHasError && <p className='text-red-500 font-sm '>Enter any additional notes,if there isn't enter N/A.</p>}
+{NoteHasError && <p className='text-red-500 font-sm '>Enter any additional notes,if there isn&apos;t enter N/A.</p>}
 </div>
   </div>
   

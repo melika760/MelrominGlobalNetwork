@@ -3,16 +3,17 @@ import React, { useState, useEffect, useRef } from 'react';
 import { collection, addDoc, query, where, onSnapshot, orderBy,serverTimestamp,doc,updateDoc } from 'firebase/firestore';
 import { db } from '@/config/firebaseConfig';
 import MessageCard from './MessageCard';
+import { validPrivateFile } from '@/app/_utils/private-files';
 import MessageInput from './MessageInput';
 import { ArrowLeft } from 'lucide-react';
 
 function Chatroom({ user ,selectedChatroom,onBack}) {
   
-  const me = selectedChatroom?.myData
+  const me = user
   const other = selectedChatroom?.otherData
   const chatRoomId = selectedChatroom?.id
  
-  const [message, setMessage] = useState([]);
+  const [message, setMessage] = useState('');
   const [messages, setMessages] = useState([]);
   const messagesContainerRef = useRef(null);
   const [image, setImage] = useState(null);
@@ -45,15 +46,14 @@ useEffect(() => {
 
  const sendMessage = async () => {
     const messagesCollection = collection(db, 'messages');
-  if (message == '' && image == '') {
-    return;
-  }
+    if (!chatRoomId || !me?.uid || (!message.trim() && !image)) return;
+    if (image && !validPrivateFile(image, 'chat-files', chatRoomId, me.uid)) return;
 
   try {
     const newMessage = {
       chatRoomId:chatRoomId,
       sender: me.uid,
-      content: message,
+      content: message.trim(),
       time: serverTimestamp(),
       image: image,
     };
@@ -62,7 +62,7 @@ useEffect(() => {
     setMessage('');
     setImage('');
     const chatroomRef = doc(db, 'chatrooms', chatRoomId);
-    await updateDoc(chatroomRef, { lastMessage: message ? message : "Image",timestamp:serverTimestamp() });
+    await updateDoc(chatroomRef, { lastMessage: message.trim() || "Image",timestamp:serverTimestamp() });
 
 
     

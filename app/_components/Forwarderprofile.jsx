@@ -124,7 +124,7 @@ onBlur={desBlur}
   rows="4"
   placeholder="Enter description about your company"
 ></textarea>
-{desHasError && <p className='mt-2 text-sm text-red-500'>Please enter your companys' description.</p>}
+{desHasError && <p className='mt-2 text-sm text-red-500'>Please enter your companys&apos; description.</p>}
 </div>
 </div>
 

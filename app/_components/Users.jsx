@@ -8,7 +8,6 @@ import moment from 'moment';
 import Image from 'next/image';
 
 const Users = ({userData, setSelectedChatroom}) => {
-  const[loading,setLoading]=useState(false);
   const[UserChatrooms,setUserChatrooms]=useState([])
   const router=useRouter()
   useEffect(() => {
@@ -18,7 +17,6 @@ const Users = ({userData, setSelectedChatroom}) => {
     }
   
   
-    setLoading(true);
     const chatroomsQuery = query(
       collection(db, 'chatrooms'),
       where('users', 'array-contains', userData.uid),orderBy("timestamp","desc") 
@@ -32,11 +30,9 @@ const Users = ({userData, setSelectedChatroom}) => {
           ...doc.data(),
         }));
         setUserChatrooms(chatrooms);
-        setLoading(false);
       },
       (error) => {
         console.error('Error fetching chatrooms:', error);
-        setLoading(false);
       }
     );
   

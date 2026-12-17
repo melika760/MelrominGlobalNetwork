@@ -6,7 +6,7 @@ import { auth } from "@/config/firebaseConfig";
 import { Loader } from "lucide-react";
 
 const withAuth = (WrappedComponent) => {
-  return (props) => {
+  return function AuthGuard(props) {
     const [user, loading] = useAuthState(auth);
     const router = useRouter();
 

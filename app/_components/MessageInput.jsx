@@ -1,186 +1,126 @@
 import { Input } from '@/components/ui/input'
 import { Image, Paperclip, ScrollText, Send, Smile } from 'lucide-react'
-import { storage,db, auth } from '@/config/firebaseConfig'
-import{ ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage'
-import React, { useEffect, useState } from 'react'
+import { db, auth } from '@/config/firebaseConfig'
+import { uploadPrivateImage } from '@/app/_utils/private-files'
+import React, { useEffect, useState, useRef } from 'react'
 import { Label } from '@/components/ui/label'
 import EmojiPicker from 'emoji-picker-react';
-import { collection, addDoc, getDoc, getDocs, query, where } from 'firebase/firestore'
-import useInputs from './_hooks/use-inputs'
+import { collection, getDocs, query, where, doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { useAuthState } from 'react-firebase-hooks/auth'
 import { toast } from 'sonner'
-import { useRouter } from 'next/navigation'
 
 const MessageInput = ({ sendMessage, message, setMessage,image,setImage,selectedChatroom}) => {
-  const[date,setDate]=useState("")
+  const [date, setDate] = useState('');
   const [file, setFile] = useState(null);
   const [file2, setFile2] = useState(null);
-  const [uploadProgress, setUploadProgress] = useState(null);
-  const [uploadProgres, setUploadProgres] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadProgres, setUploadProgres] = useState(0);
   const [imagePreview, setImagePreview] = useState(null);
-  const [showEmojiPicker, setShowEmojiPicker] = useState(false); 
-  const[contractimg,setContractImg]=useState(null)
-  const[disable,setdisable]=useState(false)
-  const router=useRouter()
-  const[enteredAmount,setenteredamount]=useState(null)
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [existingContractRoom, setExistingContractRoom] = useState(null);
+  const [enteredAmount, setenteredamount] = useState('');
+  const [user] = useAuthState(auth);
+  const room = selectedChatroom?.id;
+  const uid = user?.uid;
+  const disable = Boolean(room && room === existingContractRoom);
+  const busy = useRef(false);
 
-  const handleFileChange = (e) => {
-    const selectedFile = e.target.files[0];
-    setFile(selectedFile);
-
-    // Display image preview
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result);
-    };
-    reader.readAsDataURL(selectedFile);
-  };
-  const [user]=useAuthState(auth)
   useEffect(() => {
-    const checkExistingContract = async () => {
-      if (!selectedChatroom || !user) return;
-      try {
-        const q = query(
-          collection(db, 'contracts'),
-          where('Commodity', '==', selectedChatroom.otherData.Commodity),
-          where('users', 'array-contains', user.uid)
-        );
-  
-        const querySnapshot = await getDocs(q);
-        console.log('Query snapshot:', querySnapshot);
-        if (!querySnapshot.empty) {
-          setdisable(true);
-        
-        } else {
-          setdisable(false)
-        }
-      } catch (e) {
-        console.error('Error checking contract existence: ', e);
-      }
-    };
-  
-    checkExistingContract();
-  }, [selectedChatroom, user]);
-  
-  const handleFileChanges = (e) => {
-    const selectedFile = e.target.files[0];
-    setFile2(selectedFile);
+    if (!room || !uid) return;
+    let active = true;
+    getDocs(query(collection(db, 'contracts'), where('users', 'array-contains', uid)))
+      .then(result => {
+        if (active) setExistingContractRoom(result.docs.some(item => item.data().chatRoomId === room) ? room : null);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [room, uid]);
 
-    // Display image preview
+  function selectFile(event, select) {
+    const chosen = event.target.files?.[0] ?? null;
+    select(chosen);
+    setImagePreview(null);
+    if (!chosen) return;
     const reader = new FileReader();
-    reader.onloadend = () => {
-      setImagePreview(reader.result);
-    };
-    reader.readAsDataURL(selectedFile);
-  };
+    reader.onloadend = () => setImagePreview(reader.result);
+    reader.readAsDataURL(chosen);
+  }
 
-  const handleuploads = async () => {
-    if (!file2) {
-      console.error('No file selected.');
+  const handleFileChange = event => selectFile(event, setFile);
+  const handleFileChanges = event => selectFile(event, setFile2);
+
+  async function handleuploads() {
+    if (busy.current || disable) return;
+    const amount = Number(enteredAmount);
+    const members = selectedChatroom?.otherData;
+    if (!room || !uid || !members?.Supplier || !members?.userfwd || !members?.Commodity) {
+      toast('Open a verified shipment conversation first.');
       return;
     }
-  
-    const storageRef = ref(storage, `Contracts/${file2.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, file2);
-  
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgres(progress)
-      },
-      (error) => {
-       
-        console.error('Error uploading file:', error.message);
-      },
-      () => {
-        setTimeout(() => {
-          getDownloadURL(uploadTask.snapshot.ref)
-            .then((downloadURL) => {
-              console.log('File available at', downloadURL);
-              setFile2(null);
-              setContractImg(downloadURL);
-              submitContractData(downloadURL);
-            })
-            .catch((error) => {
-              console.error('Error getting download URL:', error.message);
-            });
-        }, 1000);
-      }
-    );
-  };
-  
-
-  const submitContractData = async (imageURL) => {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1e9 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      toast('Enter a valid amount and delivery date.');
+      return;
+    }
+    busy.current = true;
     try {
-      const docRef = await addDoc(collection(db, 'contracts'), {
-        finalAmount: enteredAmount,
-        agreedDate: date,
-        contractImageURL: imageURL,
-        createdAt: new Date(),
-        Commodity:selectedChatroom.otherData.Commodity,
-        users:[selectedChatroom.otherData.Supplier,selectedChatroom.otherData.userfwd],
-        Status:selectedChatroom.otherData.Status,
-        userId:user.uid
-      })
-      document.getElementById('my_modal_4').close()
-      setdisable(true)
-      toast("Your contract is submitted successfully!")
-
-    } catch (e) {
-      console.error('Error adding contract: ', e)
+      const contractPath = await uploadPrivateImage({
+        file: file2, scope: 'contract-files', room, uid, progress: setUploadProgres,
+      });
+      await setDoc(doc(db, 'contracts', room), {
+        finalAmount: amount, agreedDate: date, contractPath, chatRoomId: room,
+        createdAt: serverTimestamp(), Commodity: members.Commodity,
+        users: [members.Supplier, members.userfwd], Status: 'Active', userId: uid,
+      });
+      setFile2(null);
+      setImagePreview(null);
+      setExistingContractRoom(room);
+      document.getElementById('my_modal_4')?.close();
+      toast('Your contract was submitted.');
+    } catch {
+      toast('Could not submit the contract. Check the image size and your shipment access.');
+    } finally {
+      setUploadProgres(0);
+      busy.current = false;
     }
   }
-  const handleUpload = async () => {
-    if (!file) {
-      console.error('No file selected.');
-      return;
+
+  async function handleUpload() {
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      const path = await uploadPrivateImage({
+        file, scope: 'chat-files', room, uid, progress: setUploadProgress,
+      });
+      setFile(null);
+      setImage(path);
+      setImagePreview(null);
+      document.getElementById('my_modal_3')?.close();
+    } catch {
+      toast('Could not upload the image. Check its type, size and your shipment access.');
+    } finally {
+      setUploadProgress(0);
+      busy.current = false;
     }
+  }
 
-    const storageRef = ref(storage, `images/${file.name}`);
-    const uploadTask = uploadBytesResumable(storageRef, file);
-
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-        setUploadProgress(progress);
-      },
-      (error) => {
-        console.error('Error uploading file:', error.message);
-      },
-      () => {
-        // Upload complete, get download URL and log it
-        getDownloadURL(uploadTask.snapshot.ref).then((downloadURL) => {
-          console.log('File available at', downloadURL);
-          // Reset file state and update message with download URL
-          setFile(null);
-          setImage(downloadURL);
-          // Clear image preview
-          setImagePreview(null);
-          document.getElementById('my_modal_3').close()
-        });
-      }
-    );
-  };
-  const handleEmojiClick = (emojiData, event) => {
-    setMessage((prevMessage) => prevMessage + emojiData.emoji);
-  };
+  const handleEmojiClick = emojiData => setMessage(previous => previous + emojiData.emoji);
   return (
     <div className='flex items-center p-4 border-t border-gray-200 relative bg-fixed'>
    
- {image ? <Image className='text-green-600 cursor-pointer mr-2 text-xs'/>: <Paperclip className='text-gray-500 cursor-pointer mr-2 text-xs' onClick={() => document.getElementById('my_modal_3').showModal()}/>}
-
-{!disable && <h3 className='text-primary'><ScrollText className='text-gray-500 cursor-pointer mr-2 text-xs'onClick={()=>document.getElementById("my_modal_4").showModal()}/></h3>}
-{disable && <h3 className='text-primary'><ScrollText className='text-green-500 cursor-pointer mr-2 text-xs'onClick={()=>toast("You've already made this contract!")}/></h3>}
-  
-
+ {image ? <Image aria-label="Image attached" className='text-green-600 mr-2 text-xs'/> :
+    <button type="button" disabled={!room || !uid} aria-label="Attach image" onClick={() => document.getElementById('my_modal_3')?.showModal()}>
+      <Paperclip className='text-gray-500 cursor-pointer mr-2 text-xs' aria-hidden="true"/>
+    </button>}
+<button type="button" disabled={!room || !uid} aria-label={disable ? "Contract already submitted" : "Create contract"}
+  onClick={() => disable ? toast("You've already made this contract!") : document.getElementById('my_modal_4')?.showModal()}>
+  <ScrollText className={(disable?'text-green-500':'text-gray-500')+' cursor-pointer mr-2 text-xs'} aria-hidden="true"/>
+</button>
 <button onClick={() => setShowEmojiPicker(!showEmojiPicker)}>
         <Smile className='text-gray-500 cursor-pointer mr-2 text-xs'/>
       </button>
   <Input type="text" className="flex-1 border-none p-2 outline-none" placeholder="Type a message..." value={message}
         onChange={(e) => setMessage(e.target.value)}/>
-  <Send className='text-gray-500 cursor-pointer ml-2' onClick={() => sendMessage()}/>
+  <button type='button' aria-label='Send message' onClick={sendMessage}><Send className='text-gray-500 cursor-pointer ml-2' aria-hidden='true'/></button>
   {showEmojiPicker && (
         <div className='absolute right-0 bottom-full p-2'>
           <EmojiPicker
@@ -195,7 +135,7 @@ const MessageInput = ({ sendMessage, message, setMessage,image,setImage,selected
         <form method="dialog" className="space-y-4">
         <Label htmlFor="TotalAmount">Enter Final Agreed Amount:<Input placeholder="100000" type="text" className="mt-5 mb-5"onChange={e=>setenteredamount(e.target.value)}  value={enteredAmount}/></Label>
       <Label htmlFor="DeliveryDate">Select Agreed Delivery Date:
-        <Input placeholder="Enter your delivery date MM/DD/YY" className="mt-5 mb-5" value={date} onChange={e=>setDate(e.target.value)}/>
+        <Input type="date" className="mt-5 mb-5" value={date} onChange={e=>setDate(e.target.value)}/>
       </Label>
   
       <div className='space-y-2'>   
@@ -209,7 +149,7 @@ const MessageInput = ({ sendMessage, message, setMessage,image,setImage,selected
         />
       )}
       <input type="file" className="m-3 mt-5 mb-5 block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 focus:outline-none outline-none"
-    accept="image/*" 
+    accept="image/jpeg,image/png,image/webp,image/gif"
     onChange={handleFileChanges}
     />
     </Label>
@@ -247,7 +187,7 @@ const MessageInput = ({ sendMessage, message, setMessage,image,setImage,selected
       )}
       <input 
         type="file" 
-        accept="image/*" 
+        accept="image/jpeg,image/png,image/webp,image/gif"
         onChange={handleFileChange} 
         className="block w-full text-sm text-gray-700 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-100 file:text-blue-700 hover:file:bg-blue-200 focus:outline-none"
       />

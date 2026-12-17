@@ -1,36 +1,50 @@
 "use client";
 import { useAuthState } from "react-firebase-hooks/auth";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { auth, db } from "@/config/firebaseConfig";
-import { doc, getDoc } from "firebase/firestore";
+import { collection, getDocsFromServer, query, where } from "firebase/firestore";
+
+const dashboardPath = { Supplier: "/dashboard/profile", Forwarder: "/Forwarderdashboard/profile" };
 
 const withRole = (requiredRole) => (WrappedComponent) => {
-  return (props) => {
+  function RoleGuard(props) {
     const [user, loading] = useAuthState(auth);
+    const [decision, setDecision] = useState(null);
     const router = useRouter();
+    const uid = user?.uid;
 
     useEffect(() => {
-      const checkRole = async () => {
-        if (user) {
-          const userDoc = await getDoc(doc(db, "users", user.uid));
-          if (userDoc.exists() && userDoc.data().role !== requiredRole) {
-            router.push(requiredRole === "Supplier" ? "/dashboard" : "/Forwarderdashboard")
+      if (loading || !uid) return;
+      let active = true;
+      async function checkRole() {
+        try {
+          // Match the existing sign-in lookup, including older profile document IDs.
+          const snapshot = await getDocsFromServer(query(collection(db, "users"), where("userId", "==", uid)));
+          if (!active) return;
+          const role = snapshot.size === 1 ? snapshot.docs[0].data().role : null;
+          setDecision({ uid, role });
+          if (role === "Supplier" || role === "Forwarder") {
+            if (role !== requiredRole) router.replace(dashboardPath[role]);
           }
+        } catch {
+          if (active) setDecision({ uid, role: null });
         }
-      };
-
-      if (!loading && user) {
-        checkRole();
       }
-    }, [user, loading, router]);
 
-    if (loading) {
-      return <div>Loading...</div>;
+      checkRole();
+      return () => { active = false; };
+    }, [uid, loading, router]);
+
+    if (!uid) return null;
+    if (loading || decision?.uid !== uid) return <div role="status">Loading...</div>;
+    if (decision.role === requiredRole) return <WrappedComponent {...props} />;
+    if (decision.role === "Supplier" || decision.role === "Forwarder") {
+      return <div role="status">Opening your dashboard...</div>;
     }
-
-    return user ? <WrappedComponent {...props} /> : null;
-  };
+    return <p role="alert">We couldn’t verify your account’s dashboard access. Please try again or contact Melromin.</p>;
+  }
+  return RoleGuard;
 };
 
 export default withRole;

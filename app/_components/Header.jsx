@@ -15,8 +15,7 @@ const Header = () => {
     const [path, setPath] = useState("");
     const [isMenuOpen, setIsMenuOpen] = useState(false); // State for mobile menu toggle
     const router = useRouter(); // Initialize the router
-    const [active,setactive]=useState("/")
-    const route=usePathname()
+    const active = usePathname()
 
     useEffect(() => {
         if (user) {
@@ -32,14 +31,6 @@ const Header = () => {
             });
         }
     }, [user]);
-    useEffect(()=>{
-        navLinkStyle()
-    },[route])
-
-const navLinkStyle=()=>{
-    setactive(route)
-    console.log(route)
-}
     const handleLogout = () => {
         signOut(auth).then(() => {
             router.push('/'); // Redirect after logout

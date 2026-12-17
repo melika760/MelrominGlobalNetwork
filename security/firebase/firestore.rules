@@ -1,0 +1,263 @@
+// REVIEW CANDIDATE. Not deployed. See README before using with existing data.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return request.auth.uid;
+    }
+    function isOwner(data) {
+      return signedIn() && data.userId == me();
+    }
+    function validRole(role) {
+      return role in ["Supplier", "Forwarder"];
+    }
+    function accountHasRole(uid, role) {
+      let profile = get(/databases/$(database)/documents/users/$(uid)).data;
+      return profile.userId == uid && profile.role == role;
+    }
+    function hasRole(role) {
+      return signedIn() && accountHasRole(me(), role);
+    }
+    function canReadPair(data) {
+      // The app queries with users array-contains auth.uid; rules are not filters.
+      return signedIn() && me() in data.users;
+    }
+    function boundedText(value, maximum) {
+      return value is string && value.size() <= maximum;
+    }
+    function exactlyParticipants(users, supplier, forwarder) {
+      return users is list && users.size() == 2 && supplier is string &&
+        forwarder is string && supplier != forwarder &&
+        supplier in users && forwarder in users;
+    }
+    function chatFor(chatRoomId) {
+      return get(/databases/$(database)/documents/chatrooms/$(chatRoomId)).data;
+    }
+    function attachmentAccessFor(chatRoomId) {
+      return get(/databases/$(database)/documents/attachmentAccess/$(chatRoomId)).data;
+    }
+    function verifiedAttachmentMember(chatRoomId, room) {
+      let access = attachmentAccessFor(chatRoomId);
+      return exactlyParticipants(room.users, access.supplierUid, access.forwarderUid) &&
+        room.usersData.Supplier == access.supplierUid &&
+        room.usersData.userfwd == access.forwarderUid &&
+        ((me() == access.supplierUid && hasRole("Supplier")) ||
+          (me() == access.forwarderUid && hasRole("Forwarder")));
+    }
+    function pathPartsMatch(parts, kind, chatRoomId) {
+      return parts.size() == 4 && parts[0] == kind && parts[1] == chatRoomId &&
+        parts[2] == me() && parts[3].matches(
+          "^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$");
+    }
+    function privateAttachmentPath(path, kind, chatRoomId) {
+      return path is string && path.size() <= 1024 &&
+        pathPartsMatch(path.split("/"), kind, chatRoomId);
+    }
+    function validMessage(data, room) {
+      return canReadPair(room) &&
+        data.keys().hasOnly(["chatRoomId", "sender", "content", "time", "image"]) &&
+        data.sender == me() && data.time == request.time && boundedText(data.content, 4000) &&
+        ((data.image in [null, ""] && data.content.size() > 0) ||
+          (verifiedAttachmentMember(data.chatRoomId, room) &&
+            privateAttachmentPath(data.image, "chat-files", data.chatRoomId)));
+    }
+    function validContract(data, room) {
+      return canReadPair(room) && verifiedAttachmentMember(data.chatRoomId, room) &&
+        data.keys().hasOnly(["chatRoomId", "contractPath", "finalAmount", "agreedDate", "createdAt",
+          "Commodity", "users", "Status", "userId"]) &&
+        data.userId == me() && data.createdAt == request.time && data.Status == "Active" &&
+        data.finalAmount is number && data.finalAmount > 0 && data.finalAmount <= 1000000000 &&
+        data.agreedDate is string && data.agreedDate.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") &&
+        data.Commodity == room.usersData.Commodity &&
+        exactlyParticipants(data.users, room.usersData.Supplier, room.usersData.userfwd) &&
+        privateAttachmentPath(data.contractPath, "contract-files", data.chatRoomId);
+    }
+    function quoteFor(quoteId) {
+      return get(/databases/$(database)/documents/Quotes/$(quoteId)).data;
+    }
+    function matchesQuoteParticipants(access, quote) {
+      return access.keys().hasOnly(["supplierUid", "forwarderUid"]) &&
+        access.supplierUid is string && access.forwarderUid is string &&
+        access.supplierUid == quote.SupplierId && access.forwarderUid == quote.forwarderId &&
+        access.supplierUid != access.forwarderUid;
+    }
+    function hasTrustedQuoteAccess(quoteId) {
+      return exists(/databases/$(database)/documents/quoteAccess/$(quoteId));
+    }
+    function trustedQuoteAccessFor(quoteId) {
+      return get(/databases/$(database)/documents/quoteAccess/$(quoteId)).data;
+    }
+    function matchesAccessPair(access, trusted) {
+      return access.keys().hasOnly(["supplierUid", "forwarderUid"]) &&
+        access.supplierUid == trusted.supplierUid && access.forwarderUid == trusted.forwarderUid;
+    }
+    function roomMatchesAccessPair(room, access) {
+      return exactlyParticipants(room.users, access.supplierUid, access.forwarderUid) &&
+        room.usersData.Supplier == access.supplierUid && room.usersData.userfwd == access.forwarderUid;
+    }
+    function newRoomAttachmentState(chatId) {
+      return !exists(/databases/$(database)/documents/attachmentAccess/$(chatId)) &&
+        ((!hasTrustedQuoteAccess(chatId) &&
+          !existsAfter(/databases/$(database)/documents/attachmentAccess/$(chatId))) ||
+         (hasTrustedQuoteAccess(chatId) &&
+          matchesAccessPair(getAfter(/databases/$(database)/documents/attachmentAccess/$(chatId)).data,
+            trustedQuoteAccessFor(chatId))));
+    }
+    function shippingFields() {
+      return ["Commodity", "VolumeWeight", "Dimenssion", "Temprature", "GrossWeight", "HsCode",
+        "Special", "Note", "origin", "destination", "date", "transportation", "Switch", "transit"];
+    }
+    function supplierProfileFields() {
+      return ["name", "Address", "country", "Phone", "Mobile", "transportationtype", "role"];
+    }
+    function forwarderProfileFields() {
+      return ["name", "Address", "country", "Phone", "Mobile", "transportationtype", "Experience", "description", "role"];
+    }
+
+    match /users/{uid} {
+      allow get, list: if isOwner(resource.data);
+      allow create: if signedIn() && uid == me() && isOwner(request.resource.data) &&
+        request.resource.data.keys().hasOnly(["userId", "role", "email"]) &&
+        validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email;
+      // Account role/identity changes are not a browser operation.
+    }
+
+    match /Suppliers/{docId} {
+      allow get, list: if isOwner(resource.data) && hasRole("Supplier");
+      allow create: if isOwner(request.resource.data) && hasRole("Supplier") &&
+        request.resource.data.keys().hasOnly(supplierProfileFields().concat(["userId"])) &&
+        request.resource.data.role == "Supplier";
+      allow update: if isOwner(resource.data) && hasRole("Supplier") &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(supplierProfileFields()) &&
+        request.resource.data.role == "Supplier";
+    }
+
+    match /Forwarders/{docId} {
+      allow get, list: if isOwner(resource.data) && hasRole("Forwarder");
+      allow create: if isOwner(request.resource.data) && hasRole("Forwarder") &&
+        request.resource.data.keys().hasOnly(forwarderProfileFields().concat(["userId"])) &&
+        request.resource.data.role == "Forwarder";
+      allow update: if isOwner(resource.data) && hasRole("Forwarder") &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(forwarderProfileFields()) &&
+        request.resource.data.role == "Forwarder";
+    }
+
+    match /ForwarderDirectory/{uid} {
+      allow get, list: if hasRole("Supplier") || (signedIn() && uid == me());
+      allow create, update: if hasRole("Forwarder") && uid == me() && isOwner(request.resource.data) &&
+        request.resource.data.keys().hasOnly(["userId", "name", "country", "transportationtype", "Experience", "description"]) &&
+        boundedText(request.resource.data.name, 200) && boundedText(request.resource.data.country, 100) &&
+        request.resource.data.transportationtype is list && request.resource.data.transportationtype.size() <= 20 &&
+        boundedText(request.resource.data.Experience, 25) && boundedText(request.resource.data.description, 3000);
+    }
+
+    match /ShippingData/{docId} {
+      allow get, list: if isOwner(resource.data) && hasRole("Supplier");
+      allow create: if isOwner(request.resource.data) && hasRole("Supplier") &&
+        request.resource.data.keys().hasOnly(shippingFields().concat(["userId"]));
+      allow update: if isOwner(resource.data) && hasRole("Supplier") &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(shippingFields());
+    }
+
+    match /Quotes/{docId} {
+      allow get, list: if signedIn() && (
+        (resource.data.forwarderId == me() && hasRole("Forwarder")) ||
+        (resource.data.SupplierId == me() && hasRole("Supplier"))
+      );
+      allow create: if hasRole("Supplier") && request.resource.data.SupplierId == me() &&
+        request.resource.data.forwarderId is string &&
+        request.resource.data.forwarderId != me() &&
+        accountHasRole(request.resource.data.forwarderId, "Forwarder") &&
+        request.resource.data.keys().hasOnly([
+          "SupplierId", "forwarderId", "forwarderName", "Commodity", "VolumeWeight", "Dimenssion",
+          "Temprature", "GrossWeight", "HS", "Special", "Note", "selectedCounty", "destination", "date",
+          "transportation", "Switch", "transit"
+        ]) &&
+        !hasTrustedQuoteAccess(docId) &&
+        matchesQuoteParticipants(
+          getAfter(/databases/$(database)/documents/quoteAccess/$(docId)).data,
+          request.resource.data);
+
+      // Quotes are immutable through the current browser.
+    }
+
+    match /quoteAccess/{quoteId} {
+      // A scoped transaction get is allowed for the assigned Forwarder, including
+      // a missing sidecar on an older quote. Collection listing is not permitted.
+      allow get: if hasRole("Forwarder") && quoteFor(quoteId).forwarderId == me();
+      allow create: if hasRole("Supplier") &&
+        !exists(/databases/$(database)/documents/Quotes/$(quoteId)) &&
+        request.resource.data.supplierUid == me() &&
+        request.resource.data.forwarderUid is string &&
+        accountHasRole(request.resource.data.forwarderUid, "Forwarder") &&
+        matchesQuoteParticipants(request.resource.data,
+          getAfter(/databases/$(database)/documents/Quotes/$(quoteId)).data);
+      // No client update/delete: the historical quote cannot acquire a new sidecar.
+    }
+
+    match /chatrooms/{chatRoomId} {
+      allow list: if canReadPair(resource.data);
+      allow get: if canReadPair(resource.data) ||
+        (signedIn() &&
+        !exists(/databases/$(database)/documents/chatrooms/$(chatRoomId)) &&
+        quoteFor(chatRoomId).forwarderId == me() && hasRole("Forwarder"));
+      allow create: if hasRole("Forwarder") &&
+        request.resource.data.keys().hasOnly(["quoteId", "users", "usersData", "timestamp", "lastMessage"]) &&
+        request.resource.data.quoteId is string &&
+        chatRoomId == request.resource.data.quoteId &&
+        newRoomMatchesQuote(request.resource.data) &&
+        newRoomAttachmentState(chatRoomId) &&
+        request.resource.data.timestamp == request.time && request.resource.data.lastMessage == null;
+      allow update: if canReadPair(resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["lastMessage", "timestamp"]) &&
+        boundedText(request.resource.data.lastMessage, 4000) && request.resource.data.timestamp == request.time;
+    }
+    function newRoomMatchesQuote(room) {
+      let quote = quoteFor(room.quoteId);
+      return quote.forwarderId == me() && quote.SupplierId is string &&
+        accountHasRole(quote.SupplierId, "Supplier") &&
+        exactlyParticipants(room.users, quote.SupplierId, quote.forwarderId) &&
+        room.usersData.keys().hasOnly(["Supplier", "userfwd", "Commodity", "Status"]) &&
+        room.usersData.Supplier == quote.SupplierId && room.usersData.userfwd == quote.forwarderId &&
+        room.usersData.Commodity == quote.Commodity && room.usersData.Status == "Active";
+    }
+
+    match /messages/{docId} {
+      allow get, list: if signedIn() && canReadPair(chatFor(resource.data.chatRoomId));
+      allow create: if signedIn() && request.resource.data.chatRoomId is string &&
+        validMessage(request.resource.data, chatFor(request.resource.data.chatRoomId));
+      // Message edits/deletion are not exposed by the app.
+    }
+
+    match /contracts/{docId} {
+      allow get, list: if canReadPair(resource.data);
+      allow create: if signedIn() && request.resource.data.chatRoomId is string &&
+        docId == request.resource.data.chatRoomId &&
+        validContract(request.resource.data, chatFor(request.resource.data.chatRoomId));
+      // Never let a browser alter an existing amount, status, attachment or participants.
+    }
+
+    match /attachmentAccess/{chatId} {
+      // New ACLs are tied to a newly created room under Rules, with a quote
+      // sidecar that older publicly writable quotes could not create.
+      allow create: if hasRole("Forwarder") &&
+        !exists(/databases/$(database)/documents/chatrooms/$(chatId)) &&
+        hasTrustedQuoteAccess(chatId) &&
+        request.resource.data.forwarderUid == me() &&
+        matchesAccessPair(request.resource.data, trustedQuoteAccessFor(chatId)) &&
+        newAttachmentMatchesRoom(chatId, request.resource.data);
+      // No direct client read, update or delete. Reviewed legacy ACLs can still be
+      // provisioned through the separate, privileged review process.
+    }
+    function newAttachmentMatchesRoom(chatId, access) {
+      let room = getAfter(/databases/$(database)/documents/chatrooms/$(chatId)).data;
+      return room.quoteId == chatId && roomMatchesAccessPair(room, access);
+    }
+
+    // Banking details and retired checkout/customer collections have no active clients.
+    match /{path=**} { allow read, write: if false; }
+  }
+}

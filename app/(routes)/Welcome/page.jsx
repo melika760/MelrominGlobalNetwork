@@ -22,7 +22,7 @@ const Welcome = () => {
     <div className='flex items-baseline justify-center my-20'>
     <div className='flex flex-col items-center p-20 bg-slate-100 border border-gray-200  rounded-md m-4 shadow-lg'>
       <h2 className='font-bold text-3xl'>Welcome!</h2>
-      <h2 className='text-gray-500 mt-5'>Let's Create Your Profile together</h2>
+      <h2 className='text-gray-500 mt-5'>Let&apos;s Create Your Profile together</h2>
      {role==="Supplier" && <SuppliersForm/>}
      {role==="Forwarder" && <ForwardersForm/>}
     </div>

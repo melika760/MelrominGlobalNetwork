@@ -1,0 +1,42 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // These are server-provisioned records. Clients cannot change an attachment ACL.
+    function verifiedParticipant(room, author) {
+      let accessDoc = firestore.get(/databases/(default)/documents/attachmentAccess/$(room));
+      let accountDoc = firestore.get(/databases/(default)/documents/users/$(request.auth.uid));
+      return accessDoc != null && accountDoc != null
+        && accessDoc.data != null && accountDoc.data != null
+        && accessDoc.data.supplierUid is string
+        && accessDoc.data.forwarderUid is string
+        && accessDoc.data.supplierUid != accessDoc.data.forwarderUid
+        && author in [accessDoc.data.supplierUid, accessDoc.data.forwarderUid]
+        && accountDoc.data.userId == request.auth.uid
+        && (
+          (request.auth.uid == accessDoc.data.supplierUid && accountDoc.data.role == "Supplier")
+          || (request.auth.uid == accessDoc.data.forwarderUid && accountDoc.data.role == "Forwarder")
+        );
+    }
+
+    function approvedImage(file, maxBytes) {
+      return file.matches('[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}')
+        && request.resource.size > 0
+        && request.resource.size <= maxBytes
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    }
+    match /chat-files/{room}/{author}/{file} {
+      allow get: if request.auth != null && verifiedParticipant(room, author);
+      allow create: if resource == null && request.auth != null && request.auth.uid == author
+        && verifiedParticipant(room, author) && approvedImage(file, 8 * 1024 * 1024);
+    }
+    match /contract-files/{room}/{author}/{file} {
+      allow get: if request.auth != null && verifiedParticipant(room, author);
+      allow create: if resource == null && request.auth != null && request.auth.uid == author
+        && verifiedParticipant(room, author) && approvedImage(file, 12 * 1024 * 1024);
+    }
+    // No list, overwrite, metadata change, delete, or access to unclassified legacy paths.
+    match /{anything=**} {
+      allow read, write: if false;
+    }
+  }
+}

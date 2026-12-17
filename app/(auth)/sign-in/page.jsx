@@ -58,7 +58,6 @@ const SignIn = () => {
   useEffect(() => {
     const handleRoleRouting = async () => {
       if (user) {
-        console.log("User ID:", user.uid);
         try {
           const q = query(collection(db, "users"), where("userId", "==", user.uid));
           const querySnapshot = await getDocs(q);
@@ -66,7 +65,6 @@ const SignIn = () => {
           if (!querySnapshot.empty) {
             querySnapshot.forEach((doc) => {
               const userData = doc.data();
-              console.log("User Data:", userData);
               if (userData.role === 'Supplier') {
                 router.replace("/dashboard/profile");
               } else if (userData.role === 'Forwarder') {
@@ -76,11 +74,11 @@ const SignIn = () => {
               }
             });
           } else {
-            console.warn("User data not found in Firestore for ID:", user.uid);
+            console.warn("User profile unavailable.");
             toast("User data not found!");
           }
         } catch (error) {
-          console.error("Error fetching user data:", error);
+          console.error("Unable to read the account profile.");
           toast("Error fetching user data!");
         }
       }
@@ -96,7 +94,7 @@ const SignIn = () => {
       await signInUser(email, password);
       toast.success("Sign in Successfully!");
     } catch (e) {
-      console.error("Error during sign-up:", e.message);
+      console.error("Authentication could not be completed.");
       toast.error(`Failed to create account: ${e.message}`);
     }
 
@@ -141,7 +139,7 @@ const SignIn = () => {
           <Button onClick={handleSignIn} disabled={!passwordIsValid || !emailIsValid}>
             {loader ? <LoaderIcon className='animate-spin' /> : "Login"}
           </Button>
-          <p>Don't have an account?
+          <p>Don&apos;t have an account?
             <Link href="/sign-up" className='text-primary'> Click here to create an account</Link>
           </p>
         </div>

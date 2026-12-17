@@ -13,9 +13,9 @@ const CheckData = ({datas,back}) => {
   const UpdateData = async (formData) => {
     setloading(true)
 try{
-  await globalapi.UpdatingInquieries(formData,user)
+  await globalapi.UpdatingInquieries(formData,user,datas?.id)
 }catch(error){
-  console.log(error)
+  console.warn("Enquiry update unavailable");
 }
     setloading(false)
   };
