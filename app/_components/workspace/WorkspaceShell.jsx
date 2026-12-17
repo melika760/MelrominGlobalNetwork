@@ -4,17 +4,31 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight, Ellipsis, LogOut, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import styles from './workspace.module.css';
 
 const isActive = (pathname, item) =>
   pathname === item.href || item.matches?.includes(pathname) || (!item.exact && pathname.startsWith(item.href + '/'));
+
+function hintEvents(setHint, name) {
+  return {
+    onFocus: () => setHint(name), onBlur: () => setHint(null),
+    onMouseEnter: () => setHint(name),
+    onMouseLeave: e => { if (!e.currentTarget.matches(':focus-visible')) setHint(null); },
+    onKeyDown: e => { if (e.key === 'Escape') setHint(null); },
+  };
+}
 
 export default function WorkspaceShell({ sections, accountLinks, mobileItems, label, userLabel, onSignOut, children }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [hint, setHint] = useState(null);
+  const hintPrefix = useId();
+  const hintFor = (name) => collapsed ? hintEvents(setHint, name) : {};
+  const tooltip = (name, key) => collapsed && hint === name && <span id={hintPrefix + key} role="tooltip" className={styles.tooltip}>{name}</span>;
+  const tooltipId = (name,key) => collapsed && hint === name ? hintPrefix + key : undefined;
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
   const menu = useRef(null);
@@ -42,8 +56,8 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
   const desktopLink = ({key, href, icon:Icon, name, ...item}) => {
     const active = isActive(pathname, {href,...item});
     return <Link key={key} href={href} aria-label={name} aria-current={active ? 'page' : undefined}
-      title={collapsed ? name : undefined} className={styles.navLink}>
-      <Icon size={19} aria-hidden="true" /><span className={styles.navText}>{name}</span>
+      aria-describedby={tooltipId(name,key)} {...hintFor(name)} className={styles.navLink}>
+      <Icon size={19} aria-hidden="true" /><span className={styles.navText}>{name}</span>{tooltip(name,key)}
     </Link>;
   };
 
@@ -53,7 +67,7 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
       <Link className={styles.brand} href={mainLink} aria-label="Melromin workspace overview">
         <Image src="/melromin-footer-white.png" width={1352} height={512} alt="Melromin Global Network" priority />
       </Link>
-      <button type="button" onClick={() => setCollapsed(value => !value)} className={styles.collapse}
+      <button type="button" onClick={() => {setCollapsed(value => !value);setHint(null);}} className={styles.collapse}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="workspace-links" aria-expanded={!collapsed}>
         {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
       </button>
@@ -67,8 +81,8 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
         <div className={styles.identity}><span className={styles.avatar} aria-hidden="true">{initials}</span><div className={styles.navText}>
           <strong>{label}</strong><small title={userLabel || undefined}>{userLabel || 'Workspace account'}</small></div></div>
         <button className={styles.navLink} type="button" onClick={logout} aria-label="Sign out"
-          title={collapsed ? 'Sign out' : undefined} disabled={leaving}><LogOut size={17} aria-hidden="true" />
-          <span className={styles.navText}>{leaving ? 'Signing out…' : 'Sign out'}</span></button>
+          aria-describedby={tooltipId('Sign out','logout')} {...hintFor('Sign out')} disabled={leaving}><LogOut size={17} aria-hidden="true" />
+          <span className={styles.navText}>{leaving ? 'Signing out…' : 'Sign out'}</span>{tooltip('Sign out','logout')}</button>
         {error && !menuOpen && <p className={styles.signError} role="alert">{error}</p>}
       </div>
     </aside>

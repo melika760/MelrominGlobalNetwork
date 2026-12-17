@@ -21,3 +21,5 @@ export const accountLinks = [
   {key:'profile', name:'Company profile', href:forwarderRoutes.profile, icon:Building2},
   {key:'edit', name:'Edit profile', href:forwarderRoutes.edit, icon:PenLine},
 ];
+
+export const forwarderEnquiryHref = id => forwarderRoutes.enquiries + '?enquiryId=' + encodeURIComponent(id);

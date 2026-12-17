@@ -2,6 +2,7 @@ import { collection, getDocsFromServer, query, where } from 'firebase/firestore'
 import { db } from '@/config/firebaseConfig';
 
 const sources = {
+  profile:['Forwarders','userId','=='],
   enquiries:['Quotes','forwarderId','=='],
   chats:['chatrooms','users','array-contains'],
   contracts:['contracts','users','array-contains'],
@@ -32,7 +33,7 @@ export function displayMode(value) {
   return modeMap[name.toLowerCase()] || name || 'Not specified';
 }
 
-export function shapeOverview({enquiries, chats, contracts}, now = Date.now()) {
+export function shapeOverview({enquiries, chats, contracts, profile}, now = Date.now()) {
   const seen = new Map((chats || []).filter(row => typeof row.data.quoteId === 'string').map(row => [row.data.quoteId,row.id]));
   const today = new Date(now).setUTCHours(0,0,0,0);
   const ordering = time => time === null ? Number.MAX_SAFE_INTEGER
@@ -60,6 +61,7 @@ export function shapeOverview({enquiries, chats, contracts}, now = Date.now()) {
 
   return {
     opportunities, activity,
+    company:label(profile?.[0]?.data?.name,''),
     enquiryCount:enquiries?.length ?? null,
     conversationCount:chats?.length ?? null,
     activeCount:contracts?.filter(item => item.data.Status === 'Active').length ?? null,

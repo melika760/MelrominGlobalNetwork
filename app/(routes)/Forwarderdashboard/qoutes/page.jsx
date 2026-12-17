@@ -1,39 +1,42 @@
 "use client";
 import { auth } from '@/config/firebaseConfig';
 import { InfoIcon } from 'lucide-react';
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { forwarderEnquiryHref, forwarderRoutes } from '../_components/workspaceRoutes';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import Moreinfo from './_components/Moreinfo';
 import globalapi from '@/app/_utils/globalapi';
 import Image from 'next/image';
 
 const Qoutes = () => {
-  const [allQuotes, setQuotes] = useState([]);
-  const [selectedQuote, setSelectedQuote] = useState(null);
+  const [result, setResult] = useState(null);
   const [user] = useAuthState(auth);
+  const uid = user?.uid;
+  const router = useRouter();
+  const enquiryId = useSearchParams().get('enquiryId');
+  const loaded = Boolean(uid && result?.uid === uid);
+  const allQuotes = loaded ? result.rows : [];
+  // Only resolve deep links against the same authorised, owner-scoped list as the legacy page.
+  const selectedQuote = enquiryId ? allQuotes.find(quote => quote.id === enquiryId && quote.forwarderId === uid) : null;
 
   useEffect(() => {
-    const fetchData = async () => {
-      if (user) {
-        try {
-          const userId = user.uid;
-          const data = await globalapi.fetchQuotes(userId);
-          setQuotes(data);
-        } catch (error) {
-          console.log(error);
-        }
-      }
-    };
-    fetchData();
-  }, [user]);
+    if (!uid) return;
+    let active = true;
+    globalapi.fetchQuotes(uid).then(
+      rows => { if (active) setResult({uid, rows}); },
+      () => { if (active) setResult({uid, rows:[]}); },
+    );
+    return () => { active = false; };
+  }, [uid]);
 
-  const handleMoreInfoClick = (quote) => {
-    setSelectedQuote(quote);
-  };
-
-  const handleBackClick = () => {
-    setSelectedQuote(null);
-  };
+  const handleMoreInfoClick = quote => router.push(forwarderEnquiryHref(quote.id));
+  const handleBackClick = () => router.replace(forwarderRoutes.enquiries);
+  if (enquiryId && !loaded) return <p className="p-6" role="status">Loading enquiry…</p>;
+  if (enquiryId && !selectedQuote) return <div className="p-6">
+    <p role="status">This enquiry is unavailable.</p>
+    <button className="mt-3 underline" type="button" onClick={handleBackClick}>Back to enquiries</button>
+  </div>;
 
   return (
     <div className='min-h-screen bg-gray-50 p-4 pt-12 lg:p-12'>
@@ -81,4 +84,8 @@ const Qoutes = () => {
   );
 };
 
-export default Qoutes;
+export default function EnquiriesPage() {
+  return <Suspense fallback={<p className="p-6" role="status">Loading enquiries…</p>}>
+    <Qoutes />
+  </Suspense>;
+}

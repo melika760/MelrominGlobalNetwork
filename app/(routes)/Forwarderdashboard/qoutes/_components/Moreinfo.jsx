@@ -67,7 +67,7 @@ const dates=formatTimeAgo(quote.date)
 
   return (
     <div className='md:p-12'>
-      <ArrowLeft className='text-primary cursor-pointer' onClick={onBack}/>
+      <button type="button" onClick={onBack} aria-label="Back to enquiries"><ArrowLeft className="text-primary cursor-pointer" aria-hidden="true" /></button>
       <div className='p-4 sm:p-10 max-w-4xl mx-auto'>
         <div className='flex items-center'>
           <h2 className='text-2xl sm:text-3xl font-extrabold text-blue-800 mb-6 text-center'>More Data</h2>

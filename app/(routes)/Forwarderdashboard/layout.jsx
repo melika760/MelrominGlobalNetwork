@@ -8,7 +8,7 @@ import withAuth from '@/app/_utils/withAuth';
 import withRole from '@/app/_utils/withRole';
 import { accountLinks, operations } from './_components/workspaceRoutes';
 
-const mobileItems = ['overview','enquiries','messages'];
+const mobileItems = ['overview','enquiries','messages','contracts'];
 
 function ForwarderLayout({children}) {
   const [user] = useAuthState(auth);
