@@ -1,5 +1,5 @@
 "use client"
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import Image from 'next/image'
 import { MessageSquareText, ReceiptText, ScrollText, Tags, User } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -28,17 +28,13 @@ const SideNavbar = () => {
         },
         {
             id:4,
-            name:"Contract & Payment",
+            name:"Contracts",
             path:"/dashboard/contract",
             icon:ScrollText
         }
     
     ]
-    const path=usePathname()
-    const[activepath,setactivepath]=useState(path)
-    useEffect(()=>{
-       path&&setactivepath(path)
-    },[path])
+    const activepath = usePathname()
   return (
     <div className='p-5 py-14 '>
         <div><Image src={"/logo4.png"} height={150} width={150} alt='LOGO'/>

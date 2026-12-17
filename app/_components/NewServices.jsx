@@ -59,7 +59,7 @@ const NewServices = () => {
                      
    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                          {Suppliers.map((item)=>(
-                             <div className="p-8 bg-white shadow-lg rounded-xl flex flex-col items-center justify-between h-full">
+                             <div key={item.title} className="p-8 bg-white shadow-lg rounded-xl flex flex-col items-center justify-between h-full">
                             <div className="flex flex-col justify-center mb-6 items-center">
                                 <item.icon className='text-center mb-4 text-primary' size={32}  strokeWidth={1.5}/>
                             <h3 className="text-xl font-semibold mb-4 text-gray-900">{item.title}</h3>
@@ -94,7 +94,7 @@ const NewServices = () => {
 
                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
                          {Forwarders.map((item)=>(
-                             <div className="p-8 bg-white shadow-lg rounded-xl flex flex-col items-center justify-between h-full">
+                             <div key={item.title} className="p-8 bg-white shadow-lg rounded-xl flex flex-col items-center justify-between h-full">
                             <div className="flex flex-col justify-center mb-6 items-center">
                                 <item.icon className='text-center mb-4 text-primary' size={32}  strokeWidth={1.5}/>
                             <h3 className="text-xl font-semibold mb-4 text-gray-900">{item.title}</h3>

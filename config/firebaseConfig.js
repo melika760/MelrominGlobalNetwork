@@ -19,7 +19,18 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app =getApps().length? getApp(): initializeApp(firebaseConfig);
+const stage = process.env.NEXT_PUBLIC_MELROMIN_CLOUD_STAGING === "1";
+const selectedConfig = stage ? {
+  apiKey: process.env.NEXT_PUBLIC_MELROMIN_STAGING_API_KEY,
+  appId: process.env.NEXT_PUBLIC_MELROMIN_STAGING_APP_ID,
+  storageBucket: process.env.NEXT_PUBLIC_MELROMIN_STAGING_BUCKET,
+  projectId: "melromincheck",
+  authDomain: "melromincheck.firebaseapp.com",
+} : firebaseConfig;
+const app = getApps().length ? getApp() : initializeApp(selectedConfig);
+if (app.options.projectId !== selectedConfig.projectId) {
+  throw new Error("Unexpected Firebase project; operation stopped.");
+}
  const auth=getAuth();
  const db=getFirestore(app)
  const storage=getStorage(app)

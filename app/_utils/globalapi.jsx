@@ -1,9 +1,9 @@
-import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc} from "firebase/firestore";
+import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc, writeBatch} from "firebase/firestore";
 import {  db } from "@/config/firebaseConfig";
 import { toast } from 'sonner';
+import { forwarderDirectoryEntry } from "@/app/_utils/forwarderDirectory";
 const addData=async(formData,user)=>{
-   try{
-    await addDoc(collection(db, "ShippingData"), {
+    return addDoc(collection(db, "ShippingData"), {
         Commodity: formData.Commodity,
         VolumeWeight: formData.VolumeWeight,
         Dimenssion: formData.Dimenssion,
@@ -20,9 +20,6 @@ const addData=async(formData,user)=>{
         transit: formData.transit,
         userId: user.uid
     });
-   }catch(error){
-    console.log(error)
-   }
 }
 
   
@@ -36,7 +33,7 @@ const getDatas=async(user)=>{
           const getshipping = await getDocs(q);
           const data = [];
           getshipping.forEach((doc) => {
-            data.push({ id: doc.id, ...doc.data() });
+            data.push({ ...doc.data(), id: doc.id });
           });
           return(Array.isArray(data) ? data : [])
     }
@@ -50,10 +47,9 @@ const getUsers=async(user)=>{
         const userId = user.uid;
         const q = query(collection(db, "users"), where("userId", "==", userId));
         const getshipping = await getDocs(q);
-        console.log(getshipping)
         const data = [];
         getshipping.forEach((doc) => {
-          data.push({ id: doc.id, ...doc.data() });
+          data.push({ ...doc.data(), id: doc.id });
         });
         return(Array.isArray(data) ? data : [])
   }
@@ -76,7 +72,7 @@ const getContracts=async(user)=>{
   const data = [];
 
   contractSnapshot.forEach((doc) => {
-    data.push({ id: doc.id, ...doc.data() });
+    data.push({ ...doc.data(), id: doc.id });
   });
 
   return Array.isArray(data) ? data : [];
@@ -84,53 +80,27 @@ const getContracts=async(user)=>{
   console.error("Error fetching contracts:", error);
 }
 }
-const UpdateContract=async(user)=>{
-  try{
-    const c=query(collection(db,"contracts"),where('users', 'array-contains', user.uid))
-    const changeData=await getDocs(c);
-    const userDoc = changeData.docs[0];
-    const docRef = doc(db, "contracts", userDoc.id);
-    await updateDoc(docRef, {Status:"Pending"})
-    toast("Your Data changed successfully!");
-} catch (error) {
-  toast("something went wrong please try again!");
-  console.log(error);
-}
-}
-const UpdatingInquieries=async(formData,user)=>{
-    try {
-        const c = query(collection(db, "ShippingData"), where("userId", "==", user.uid));
-        const changeData = await getDocs(c);
-        if (!changeData.empty) {
-          const userDoc = changeData.docs[0];
-          const docRef = doc(db, "ShippingData", userDoc.id);
-          await updateDoc(docRef, {
-            Commodity: formData.Commodity,
-            VolumeWeight: formData.VolumeWeight,
-            Dimenssion: formData.Dimenssion,
-            Temprature: formData.Temprature,
-            GrossWeight: formData.GrossWeight,
-            HsCode: formData.HS,
-            Special: formData.Special,
-            Note: formData.Note,
-            origin: formData.selectedCounty,
-            destination: formData.destination,
-            date: formData.date,
-            transportation: formData.transportation,
-            Switch: formData.Switch,
-            transit: formData.transit,
-            userId: user.uid
-          });
-          toast("Your Data changed successfully!");
-        }
-      } catch (error) {
-        toast("something went wrong please try again!");
-        console.log(error);
-      }
-}
+const UpdatingInquieries = async (formData, user, inquiryId) => {
+  if (!user?.uid || !inquiryId) return false;
+  try {
+    await updateDoc(doc(db, "ShippingData", inquiryId), {
+      Commodity: formData.Commodity, VolumeWeight: formData.VolumeWeight,
+      Dimenssion: formData.Dimenssion, Temprature: formData.Temprature,
+      GrossWeight: formData.GrossWeight, HsCode: formData.HS, Special: formData.Special,
+      Note: formData.Note, origin: formData.selectedCounty, destination: formData.destination,
+      date: formData.date, transportation: formData.transportation,
+      Switch: formData.Switch, transit: formData.transit,
+    });
+    toast("Your enquiry was updated.");
+    return true;
+  } catch {
+    toast("Could not update this enquiry. Please try again.");
+    return false;
+  }
+};
 const getForwardersByCountry = async (country, transportation) => {
     try {
-        const q = query(collection(db, "Forwarders"), where("country", "==", country));
+        const q = query(collection(db, "ForwarderDirectory"), where("country", "==", country));
         const getForwarders = await getDocs(q);
         const forwarders = [];
         const transportationArray = Array.isArray(transportation) ? transportation : [transportation];
@@ -153,18 +123,19 @@ const getForwardersByCountry = async (country, transportation) => {
 };
 const sendDatastofrwd=async(forwarder,user,inquiery)=>{
     try {
-      console.log("Sending data to Firebase:", {
-        SupplierId: user.uid,
-        forwarderId: forwarder.userId,
-        forwarderName: forwarder.name,
-        ...inquiery
-    });
-        await addDoc(collection(db, "Quotes"), {
+        const quote = doc(collection(db, "Quotes"));
+        const batch = writeBatch(db);
+        batch.set(quote, {
+            ...inquiery,
             SupplierId: user.uid,
             forwarderId: forwarder.userId,
             forwarderName: forwarder.name,
-            ...inquiery
         });
+        batch.set(doc(db, "quoteAccess", quote.id), {
+            supplierUid: user.uid,
+            forwarderUid: forwarder.userId,
+        });
+        await batch.commit();
         toast("Your data sent to forwarder successfully!");
     } catch (error) {
         console.log(error);
@@ -205,18 +176,21 @@ const EditForwarderprofile=async(FormsData,user)=>{
     if (!querySnapshot.empty) {
       const userDoc = querySnapshot.docs[0];
       const docRef = doc(db, "Forwarders", userDoc.id);
-      await updateDoc(docRef, {
-        name: FormsData.companyname|| "",
-        Address: FormsData.Address|| "",
-        country: FormsData.selectedCounty|| "",
-        Phone: FormsData.Phone|| "",
-        Mobile: FormsData.Mobile|| "",
-        transportationtype: FormsData.transportation|| [],
-        Experience:FormsData.Ex|| "",
-        description:FormsData.des|| "",
+      const profile = {
+        name: FormsData.companyname || "",
+        Address: FormsData.Address || "",
+        country: FormsData.selectedCounty || "",
+        Phone: FormsData.Phone || "",
+        Mobile: FormsData.Mobile || "",
+        transportationtype: FormsData.transportation || [],
+        Experience: FormsData.Ex || "",
+        description: FormsData.des || "",
         role: "Forwarder",
-       
-      });
+      };
+      const batch = writeBatch(db);
+      batch.update(docRef, profile);
+      batch.set(doc(db, "ForwarderDirectory", user.uid), forwarderDirectoryEntry(profile, user.uid));
+      await batch.commit();
 
       toast("Your profile updated successfully!")
     } else {
@@ -241,44 +215,6 @@ const fetchQuotes = async (userId) => {
     return [];
   }
 };
-const addPayment = async (formData, user) => {
-  try {
-    // Create a query to check if payment data already exists for this user
-    const paymentQuery = query(
-      collection(db, "Payment"),
-      where("userId", "==", user.uid)
-    );
-
-    const querySnapshot = await getDocs(paymentQuery);
-
-    // Check if a document with the same userId exists
-    if (!querySnapshot.empty) {
-      // Payment details already exist
-      const existingPayment = querySnapshot.docs[0].data();
-
-      // Display toast with existing payment details
-      toast(`Your payment details are: 
-        Full Name: ${existingPayment.FullName},
-        Sort Code: ${existingPayment.SortCode}, 
-        Account Number: ${existingPayment.AccountNumber}.
-        If you want to change, please contact us.`);
-    } else {
-      // If no payment details exist, add the new payment document
-      await addDoc(collection(db, "Payment"), {
-        FullName: formData.enteredName,
-        SortCode: formData.enteredSort,
-        AccountNumber: formData.enteredAccount,
-        userId: user.uid,
-      });
-
-      // Notify user that payment details were added
-      toast.success("Payment details added successfully.");
-    }
-  } catch (error) {
-    console.error("Error adding or checking payment:", error);
-    toast.error("An error occurred while processing payment.");
-  }
-};
 export default{
     addData,
     getDatas,
@@ -290,7 +226,5 @@ export default{
     fetchQuotes,
     getContracts,
     getUsers,
-    UpdateContract,
-    addPayment
    
 }

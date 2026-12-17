@@ -11,37 +11,32 @@ import globalapi from "@/app/_utils/globalapi";
 
 const Shipping = () => {
     const [loading, setLoading] = useState(false);
-    const [isOpen, setIsOpen] = useState(true);
-    const [secondOpen, setSecondOpen] = useState(false);
+    const [tab, setTab] = useState("form");
+    const [submitted, setSubmitted] = useState(null);
     const [user] = useAuthState(auth);
-    const AddingData = async (formData) => {
+    const addEnquiry = async (formData) => {
+      if (loading || !user) return;
       setLoading(true);
-  
-try{globalapi.addData(formData,user)
-          toast("Inquiery submitted successfully!");
-          setContent(<Forwarderslist selectedCountry={formData.destination} inquiery={formData} transportation={formData.transportation}/>)}
-          catch(error){
-            toast("something went wrong!")
-          }
-
-      setLoading(false);
-    
-  };
-    const [content, setContent] = useState(<Shippingform onAdd={AddingData} loading={loading}/>);
-
-
-    const toggle = () => {
-        setIsOpen(true);
-        setSecondOpen(false);
-        setContent(<Shippingform onAdd={AddingData} loading={loading}/>);
+      try {
+        await globalapi.addData(formData, user);
+        toast("Inquiery submitted successfully!");
+        setSubmitted(formData);
+      } catch {
+        toast("something went wrong!");
+      } finally {
+        setLoading(false);
+      }
     };
-
-    const secondtoggle = () => {
-      setSecondOpen(true);
-      setIsOpen(false);
-      setContent(<ShippingHistory />);
-  };
-
+    const toggle = () => {
+      setTab("form");
+      setSubmitted(null);
+    };
+    const secondtoggle = () => setTab("history");
+    const isOpen = tab === "form";
+    const secondOpen = tab === "history";
+    const content = secondOpen ? <ShippingHistory /> : submitted ? (
+      <Forwarderslist selectedCountry={submitted.destination} inquiery={submitted} transportation={submitted.transportation}/>
+    ) : <Shippingform onAdd={addEnquiry} loading={loading}/>;
     return (
         <div className="p-10">
             <div className="flex flex-row">

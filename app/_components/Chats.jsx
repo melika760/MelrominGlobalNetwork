@@ -1,7 +1,8 @@
 "use client";
 import React, { useState, useEffect } from "react";
 import { useAuthState } from "react-firebase-hooks/auth";
-import { auth } from "@/config/firebaseConfig";
+import { auth, db } from "@/config/firebaseConfig";
+import { doc, getDocFromServer } from "firebase/firestore";
 import Users from "@/app/_components/Users";
 import Chatroom from "@/app/_components/Chatroom";
 import { useSearchParams } from "next/navigation";
@@ -26,11 +27,19 @@ const Chats = () => {
       return () => window.removeEventListener("resize", handleResize);
     }, []);
   
+    const uid = user?.uid;
     useEffect(() => {
-      if (chatroomId) {
-        setSelectedChatroom(chatroomId);
-      }
-    }, [chatroomId]);
+      if (!chatroomId || !uid || !/^[a-zA-Z0-9_-]{1,128}$/.test(chatroomId)) return;
+      let active = true;
+      getDocFromServer(doc(db, "chatrooms", chatroomId)).then(snapshot => {
+        if (!active || !snapshot.exists()) return;
+        const data = snapshot.data();
+        if (Array.isArray(data.users) && data.users.includes(uid)) {
+          setSelectedChatroom({ id: snapshot.id, otherData: data.usersData });
+        }
+      }).catch(() => {});
+      return () => { active = false; };
+    }, [chatroomId, uid]);
     const onBack=()=>{
       setSelectedChatroom(null)
     }
@@ -47,7 +56,7 @@ const Chats = () => {
         {/* If on mobile and a chatroom is selected, show chatroom */}
         {isMobile && selectedChatroom && (
           <div className="w-full">
-            <Chatroom user={user} selectedChatroom={selectedChatroom} onBack={onBack}/>
+            <Chatroom key={selectedChatroom?.id ?? "no-room"} user={user} selectedChatroom={selectedChatroom} onBack={onBack}/>
           </div>
         )}
   
@@ -58,7 +67,7 @@ const Chats = () => {
               <Users userData={user} setSelectedChatroom={setSelectedChatroom} />
             </div>
             <div className="flex-grow w-9/12">
-              <Chatroom user={user} selectedChatroom={selectedChatroom} onBack={onBack}/>
+              <Chatroom key={selectedChatroom?.id ?? "no-room"} user={user} selectedChatroom={selectedChatroom} onBack={onBack}/>
             </div>
           </>
         )}

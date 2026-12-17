@@ -20,4 +20,4 @@ const Dashboardlayout = ({children}) => {
   )
 }
 
-export default withAuth((Dashboardlayout))
+export default withAuth(withRole("Supplier")(Dashboardlayout));

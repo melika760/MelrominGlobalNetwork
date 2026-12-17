@@ -23,7 +23,7 @@ router.push('/sign-up')
             Get Started
           </h2>
           <p className="mt-4 text-gray-600 text-base sm:text-lg">
-            Whether you're a supplier or a forwarder, getting started is fast
+            Whether you&apos;re a supplier or a forwarder, getting started is fast
             and easy. Just follow the steps below!
           </p>
         </div>
@@ -97,7 +97,7 @@ router.push('/sign-up')
              <br/>
             <br className="max-sm:hidden"/>
             <p className="font-bold text-gray-900 mt-6">
-              Bingo! We guarantee you'll get paid on time.
+              Bingo! We guarantee you&apos;ll get paid on time.
             </p>
            
             <button className="mt-6 w-full bg-primary hover:bg-white hover:text-primary border-primary border-2 text-white  py-3 px-4 rounded-md transition-colors duration-300 text-md" onClick={start}>

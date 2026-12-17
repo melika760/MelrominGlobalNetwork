@@ -58,7 +58,7 @@ const Forwarderslist = ({ selectedCountry, inquiery, transportation }) => {
                         forwarders.map((forwarder, index) => (
                             <div key={index} className='flex flex-col justify-between items-center'>
                                 <div className='md:grid-cols-4 grid grid-cols-1 items-center md:justify-between gap-4 p-4 border-b hover:bg-gray-50 transition-colors duration-300 relative'>
-                                    <p className='text-sm sm:text-base text-gray-800'><span className='font-semibold text-sm sm:text-base text-gray-700 md:hidden sm:block'>Forwarders' name:</span>{forwarder.name}</p>
+                                    <p className='text-sm sm:text-base text-gray-800'><span className='font-semibold text-sm sm:text-base text-gray-700 md:hidden sm:block'>Forwarders&apos; name:</span>{forwarder.name}</p>
                                     <p className='text-sm sm:text-base text-gray-800'><span className='font-semibold text-sm sm:text-base text-gray-700 md:hidden sm:block'>Country:</span>{forwarder.country}</p>
                                     <span className='font-semibold text-sm sm:text-base text-gray-700 md:hidden sm:flex'>More info
                  </span>

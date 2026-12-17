@@ -1,0 +1,5 @@
+import v from './visual.module.css';
+export default function TransportArt({mode}){
+ const lines={air:<><path d="M20 56L62 48l23-32h13L87 46l40-2 20-11 9 1-9 15 10 4v6l-10 3 9 14-9 2-21-12-39-2 11 30H85L62 62 20 57Z"/><path d="M34 55h16m60-21h26M30 73h34"/></>,sea:<><path d="M18 66h141l-18 26H42zM52 66V34h74v32M51 50h75M77 34v32m25-32v32M130 65V46h16v20M23 101c10 0 10 7 20 7s10-7 20-7 10 7 20 7 10-7 20-7 10 7 20 7 10-7 20-7"/><path d="M51 27h41"/></>,rail:<><path d="M19 37h105l27 26v25H19zM30 46h80v19H30zM123 48v18h22M19 78h132M15 105h146M36 105l-8 8m98-8 8 8"/><circle cx="47" cy="89" r="8"/><circle cx="121" cy="89" r="8"/></>,overland:<><path d="M18 38h93v49H18zM111 52h23l23 23v12h-46zM118 60h13l14 15h-27zM29 48h70M17 98h145"/><circle cx="44" cy="87" r="9"/><circle cx="135" cy="87" r="9"/></>};
+ return <svg className={v.transportArt} aria-hidden="true" viewBox="0 0 175 118"><g className={v.artGrid}><path d="M12 17h150M12 99h150M19 10v100m137-100v100"/><circle cx="19" cy="17" r="2"/><circle cx="156" cy="99" r="2"/></g><g className={v.artInk}>{lines[mode]}</g></svg>;
+}

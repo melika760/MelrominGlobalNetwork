@@ -1,0 +1,47 @@
+.hero{position:relative;isolation:isolate;overflow:hidden;background:#071421;color:white;min-height:clamp(470px,45vw,660px)}
+.hero:before{position:absolute;inset:0;content:"";z-index:-1;background:radial-gradient(ellipse at 77% 38%,#102f4a 0%,#0a1d31 32%,#081725 55%,#071421 78%);pointer-events:none}
+.hero:after{content:"";position:absolute;z-index:0;inset:0;pointer-events:none;background:linear-gradient(90deg,#071421 0%,#071421a1 33%,#07142100 61%),linear-gradient(0deg,#071421 0%,#07142100 19%)}
+.layout{position:relative;min-height:inherit;display:grid;grid-template-columns:.94fr 1.06fr;align-items:center;gap:clamp(1rem,4vw,3.4rem)}
+.copy{position:relative;z-index:2;max-width:35rem;padding:3rem 0 3.8rem}
+.copy>p:first-child{color:#a1eee0}
+.copy h1{max-width:13ch;color:#fff;font-size:clamp(2.95rem,5.6vw,5.38rem);line-height:.99;letter-spacing:-.073em;text-wrap:balance}
+.copy>p:nth-child(3){color:#e1edf8;margin-top:1.02rem;max-width:36ch;font-size:clamp(1rem,1.42vw,1.2rem)}
+.earth{position:relative;z-index:auto;align-self:stretch;min-width:0;pointer-events:none}
+.stage{position:absolute;aspect-ratio:1;z-index:0;width:clamp(620px,67vw,1030px);left:50%;top:47%;transform:translate(-48%,-51%);transform-origin:center center;isolation:isolate;animation:earth-in 4.65s cubic-bezier(.18,.55,.32,1) both}
+.stage picture,.planet,.routes{position:absolute;display:block;inset:0;width:100%;height:100%}.planet{object-fit:contain}
+.routes{overflow:visible}
+.arcBloom{stroke:#4bbbdc;stroke-opacity:.16;stroke-width:6;stroke-linejoin:round;stroke-linecap:round}
+.arc{stroke-width:1.72;stroke-opacity:.74;stroke-linecap:round;stroke-linejoin:round}
+.travel{stroke:#befff4;stroke-width:2.85;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:9 100;stroke-dashoffset:10;opacity:0;animation:arc-flow 3.95s var(--delay,0s) ease-in-out both}
+.beaconHalo{fill:#69f3e0;opacity:.15}
+.beacon{fill:#b7fff2}
+.beaconPulse{stroke:#8cfff1;stroke-width:1.3;opacity:0;transform-origin:var(--x) var(--y);animation:beacon 2.08s var(--delay,0s) ease-out 2 both}
+.note{position:absolute;right:0;bottom:1.05rem;color:#b8d1e4;font-size:.72rem;line-height:1.35;text-align:right;max-width:min(37ch,100%);pointer-events:auto;z-index:2;padding:.21rem .34rem;border-radius:.3rem;background:#071421a6}
+.note a{color:#d8e9ff;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+@keyframes earth-in{from{transform:translate(-46.8%,-50.1%) scale(.988)}to{transform:translate(-48%,-51%) scale(1)}}
+@keyframes arc-flow{0%{opacity:0;stroke-dashoffset:10}15%{opacity:.86}75%{opacity:.86}100%{opacity:0;stroke-dashoffset:-100}}
+@keyframes beacon{0%{opacity:.5;transform:scale(.57)}70%,100%{opacity:0;transform:scale(1.62)}}
+@media(max-width:1000px){.stage{width:clamp(575px,77vw,820px);left:55%}.hero:after{background:linear-gradient(90deg,#071421 0%,#07142190 34%,#07142100 65%),linear-gradient(0deg,#071421 0%,#07142100 19%)}}
+@media(max-width:700px){
+ .hero{min-height:0}.hero:before{background:radial-gradient(ellipse at 52% 66%,#10304b 0%,#081a2b 39%,#071421 73%)}.hero:after{background:linear-gradient(0deg,#071421 0%,#07142100 11%)}
+ .layout{grid-template-columns:1fr;gap:0}.copy{padding:1.55rem 0 .42rem}.copy h1{font-size:clamp(2.45rem,9.8vw,4rem);text-wrap:initial}.copy>p:nth-child(3){margin-top:.62rem;color:#edf6ff;line-height:1.45}
+ .earth{height:clamp(253px,74vw,380px);width:100%;margin-top:.4rem!important}.stage{top:65%;left:50%;width:min(110vw,482px);transform:translate(-50%,-53%);animation:none;mask-image:linear-gradient(0deg,transparent,#000 19%)}.travel,.beaconPulse,.secondaryArc,.arcBloom{display:none}.note{font-size:.68rem;bottom:.24rem;text-align:left;left:0;right:auto;background:#071421cc;max-width:min(42ch,100%)}
+}
+@media(prefers-reduced-motion:reduce){.stage,.travel,.beaconPulse{animation:none!important}.travel,.beaconPulse{display:none}}
+
+/* The canvas replaces only the Earth artwork, not the hero layout or copy. */
+.liveEarth{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:0}
+.liveEarth canvas{display:block;width:100%;height:100%;pointer-events:auto;touch-action:pan-y pinch-zoom;cursor:grab;outline:none;clip-path:circle(44.2% at 50% 50%)}
+.liveEarth canvas:focus-visible{outline:none;filter:drop-shadow(0 0 4px #6decdf)}
+.liveEarth canvas[data-dragging]{cursor:grabbing}
+.stage[data-earth-ready=true]{animation:none}
+.stage[data-earth-ready=true]>.liveEarth{opacity:1}
+.stage[data-earth-ready=true]>picture,.stage[data-earth-ready=true]>.routes{visibility:hidden}
+.motionToggle{position:absolute;right:0;bottom:3.8rem;display:none;place-items:center;width:36px;height:36px;background:#092035d9;border:1px solid #89bdcd71;border-radius:50%;color:#b7e9ec;pointer-events:auto;z-index:3}
+.earth[data-earth-active=true]>.motionToggle{display:grid}
+.motionToggle:hover{background:#16394f;color:#edfff9}
+.motionToggle:focus-visible{outline:2px solid #b2f4e4;outline-offset:3px}
+.playMark,.motionToggle[aria-pressed=true] .pauseMark{display:none}
+.motionToggle[aria-pressed=true] .playMark{display:inline}
+@media(max-width:700px){.motionToggle{bottom:2.45rem;right:.12rem;width:40px;height:40px}}
+@media(prefers-reduced-motion:reduce){.liveEarth,.earth[data-earth-active=true]>.motionToggle{display:none}}

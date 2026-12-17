@@ -90,7 +90,6 @@ useEffect(()=>{
       await new Promise(resolve => setTimeout(resolve, 1000));
       if (res.user && res.user.uid) {
        
-        console.log(res.user)
         await setDoc(doc(db, "users", res.user.uid), {
           role: role,
           email: email,
@@ -102,7 +101,7 @@ useEffect(()=>{
         throw new Error("User creation failed.");
       }
     } catch (e) {
-      console.error("Error during sign-up:", e.message);
+      console.error("Authentication could not be completed.");
       toast.error(`Failed to create account: ${e.message}`);
     } finally {
       setLoader(false); // Always hide the loader after the process
