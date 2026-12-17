@@ -3,10 +3,11 @@ import { collection, doc, writeBatch } from "firebase/firestore";
 import { auth, db } from '@/config/firebaseConfig';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useRouter } from 'next/navigation';
-import Forwarderprofile from '@/app/_components/Forwarderprofile';
+import ForwarderOnboarding from './ForwarderOnboarding';
 import { forwarderDirectoryEntry } from '@/app/_utils/forwarderDirectory';
 const ForwardersForm = () => {
     const[loading,setLoading]=useState(false)
+    const[saveError,setSaveError]=useState('')
     const[user]=useAuthState(auth);
     const router=useRouter()
     const AddItems=async(FormDatas)=>{
@@ -15,6 +16,7 @@ const ForwardersForm = () => {
             router.push("/sign-up")
             return;
           }
+          setSaveError('');
           setLoading(true);
 try {
   const profile = {
@@ -35,13 +37,15 @@ try {
   await batch.commit();
   router.replace("/Forwarderdashboard");
 } catch (error) {
-  console.error("Could not save your Forwarder profile.", error.code);
+  setSaveError(error.code === 'permission-denied'
+    ? 'We couldn’t verify permission to save your profile. Sign in again and try again.'
+    : 'We couldn’t save your profile. Your entries are still here. Please try again.');
 } finally {
   setLoading(false);
 }
     }
   return (
-   <Forwarderprofile onAdd={AddItems} loading={loading}/>
+   <ForwarderOnboarding onAdd={AddItems} loading={loading} saveError={saveError}/>
   )
 }
 
