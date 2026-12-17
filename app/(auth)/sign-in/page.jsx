@@ -1,151 +1,80 @@
-"use client";
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import Image from 'next/image';
+'use client';
+
 import Link from 'next/link';
-import React, { useState, useEffect } from 'react';
-import useInput from '../_hooks/use-input';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
-import { LoaderIcon, MessageSquareX } from 'lucide-react';
-import { useAuthState, useSignInWithEmailAndPassword } from "react-firebase-hooks/auth";
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { auth, db } from '@/config/firebaseConfig';
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import AuthFrame from '../_components/AuthFrame';
+import { Field, Notice, Submit, validEmail } from '../_components/AuthFields';
+import styles from '../_components/auth.module.css';
 
-const SignIn = () => {
-  const validateEmail = (value) => {
-    return {
-      isValid: value.includes("@"),
-      errorMessages: value.includes("@") ? [] : ["Please enter a valid email."]
-    };
-  };
-
-  const validatePassword = (value) => {
-    const errors = [];
-    if (value.length <= 6) errors.push("Password must be longer than 6 characters.");
-    if (!/[A-Z]/.test(value)) errors.push("Password must include at least one uppercase letter.");
-    if (!/[!@#$%^&*(),.?":{}|<>]/.test(value)) errors.push("Password must include at least one special character.");
-    
-    return {
-      isValid: errors.length === 0,
-      errorMessages: errors
-    };
-  };
-
-  const {
-    value: email,
-    isValid: emailIsValid,
-    hasError: emailHasError,
-    errorMessages: emailErrorMessages,
-    changeHandler: emailChange,
-    blurHandler: emailBlur,
-  } = useInput(validateEmail);
-
-  const {
-    value: password,
-    isValid: passwordIsValid,
-    hasError: passwordHasError,
-    errorMessages: passwordErrorMessages,
-    changeHandler: passwordChange,
-    blurHandler: passwordBlur,
-  } = useInput(validatePassword);
-
+export default function SignIn() {
   const router = useRouter();
-  const [signInUser, loading, error] = useSignInWithEmailAndPassword(auth);
   const [user] = useAuthState(auth);
-  const [loader, setLoader] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [touched, setTouched] = useState({});
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [routeFailure, setRouteFailure] = useState('');
+  const emailInvalid = touched.email && !validEmail(email);
+  const passwordEmpty = touched.password && !password;
 
   useEffect(() => {
-    const handleRoleRouting = async () => {
-      if (user) {
-        try {
-          const q = query(collection(db, "users"), where("userId", "==", user.uid));
-          const querySnapshot = await getDocs(q);
-
-          if (!querySnapshot.empty) {
-            querySnapshot.forEach((doc) => {
-              const userData = doc.data();
-              if (userData.role === 'Supplier') {
-                router.replace("/dashboard/profile");
-              } else if (userData.role === 'Forwarder') {
-                router.replace("/Forwarderdashboard/profile");
-              } else {
-                toast("Unknown role!");
-              }
-            });
-          } else {
-            console.warn("User profile unavailable.");
-            toast("User data not found!");
-          }
-        } catch (error) {
-          console.error("Unable to read the account profile.");
-          toast("Error fetching user data!");
-        }
+    let active = true;
+    if (!user) return;
+    (async () => {
+      try {
+        const docs = await getDocs(query(collection(db, 'users'), where('userId', '==', user.uid)));
+        if (!active) return;
+        const roles = new Set(docs.docs.map(item => item.data().role));
+        if (roles.size === 1 && roles.has('Supplier')) router.replace('/dashboard/profile');
+        else if (roles.size === 1 && roles.has('Forwarder')) router.replace('/Forwarderdashboard/profile');
+        else if (docs.empty) setRouteFailure('User data not found! Contact Melromin support to finish setting up your account.');
+        else setRouteFailure('We couldn’t verify your account type. Contact Melromin support for help.');
+      } catch {
+        if (active) setRouteFailure('We couldn’t load your account profile. Refresh the page and try again.');
       }
-    };
-
-    handleRoleRouting();
+    })();
+    return () => { active = false; };
   }, [user, router]);
 
-  const handleSignIn = async () => {
-    setLoader(true);
-
-    try {
-      await signInUser(email, password);
-      toast.success("Sign in Successfully!");
-    } catch (e) {
-      console.error("Authentication could not be completed.");
-      toast.error(`Failed to create account: ${e.message}`);
+  async function submit(event) {
+    event.preventDefault();
+    if (busy || (user && !routeFailure)) return;
+    setTouched({ email: true, password: true });
+    if (!validEmail(email) || !password) {
+      event.currentTarget.elements[!validEmail(email) ? 'email' : 'password']?.focus();
+      return;
     }
+    setProblem('');
+    setBusy(true);
+    try {
+      await signInWithEmailAndPassword(auth, email.trim(), password);
+    } catch (error) {
+      setProblem(error.code === 'auth/too-many-requests' ? 'Too many attempts. Wait a moment and try again.'
+        : error.code === 'auth/network-request-failed' ? 'We couldn’t connect. Check your connection and try again.'
+        : 'That email and password didn’t match. Try again or reset your password.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
-    setLoader(false);
-  };
-
-  return (
-    <div className='flex items-baseline justify-center my-20 '>
-      <div className='flex flex-col items-center p-10 bg-purple-50 border border-purple-100 rounded-md m-4 shadow-lg'>
-        <Image src={"/logo2.png"} width={200} height={200} alt='Logo' />
-        
-        <h2 className='font-bold text-3xl mb-2'>Login</h2>
-        <h2 className='text-gray-500'>Enter your email and password to login.</h2>
-        <div className='w-full flex flex-col gap-5 mt-7'>
-          <Input
-            placeholder="Email"
-            value={email}
-            onChange={emailChange}
-            onBlur={emailBlur}
-            className={`${emailHasError && "border-red-500"}`}
-          />
-          {emailHasError && emailErrorMessages.map((msg, idx) => (
-            <div key={idx} className='mx-2 my-2 flex text-red-500 text-sm'>
-              <MessageSquareX />
-              <p className="ml-2">{msg}</p>
-            </div>
-          ))}
-          <Input
-            type='password'
-            placeholder="Password"
-            value={password}
-            onChange={passwordChange}
-            onBlur={passwordBlur}
-            className={`${passwordHasError && "border-red-500"}`}
-          />
-          {passwordHasError && passwordErrorMessages.map((msg, idx) => (
-            <div key={idx} className='mx-2 my-2 flex text-red-500 text-sm'>
-              <MessageSquareX />
-              <p className="ml-2">{msg}</p>
-            </div>
-          ))}
-          <Button onClick={handleSignIn} disabled={!passwordIsValid || !emailIsValid}>
-            {loader ? <LoaderIcon className='animate-spin' /> : "Login"}
-          </Button>
-          <p>Don&apos;t have an account?
-            <Link href="/sign-up" className='text-primary'> Click here to create an account</Link>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default SignIn;
+  return <AuthFrame section="Account access" title="Welcome back." intro="Sign in to your Melromin freight workspace."
+    footer={<>New to Melromin? <Link href="/sign-up">Create an account</Link></>}>
+    <form className={styles.form} onSubmit={submit} noValidate>
+      <Notice>{problem || routeFailure}</Notice>
+      <Field id="email" label="Email address" type="email" autoComplete="username" inputMode="email" placeholder="you@company.com"
+        required value={email} onChange={e => { setEmail(e.target.value); setProblem(''); }}
+        onBlur={() => setTouched(v => ({...v, email:true}))} error={emailInvalid ? 'Enter a valid email address.' : ''} />
+      <Field id="password" label="Password" password autoComplete="current-password" placeholder="Enter your password"
+        required value={password} onChange={e => { setPassword(e.target.value); setProblem(''); }}
+        onBlur={() => setTouched(v => ({...v, password:true}))} error={passwordEmpty ? 'Enter your password.' : ''}
+        labelAction={<Link href="/forgot-password">Forgot password?</Link>} />
+      <Submit busy={busy || Boolean(user && !routeFailure)} busyText={user ? 'Opening your workspace…' : 'Signing in…'}>Login</Submit>
+    </form>
+  </AuthFrame>;
+}

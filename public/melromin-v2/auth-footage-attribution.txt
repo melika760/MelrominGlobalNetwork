@@ -1,0 +1,4 @@
+Mobile authentication: animated adaptation by Melromin of “Aerial photograph of a cargo ship” by Wilfredo Rodriguez (Wilfredor).
+Original: https://commons.wikimedia.org/wiki/File:Aerial_photograph_of_a_cargo_ship.jpg
+License for the original photograph and the adapted video and poster: Creative Commons Attribution-ShareAlike 3.0 Unported, https://creativecommons.org/licenses/by-sa/3.0/
+Changes: cropped and colour-graded; isolated and rotated the vessel, animated its passage over an ocean texture from the same photograph, and encoded a silent loop and matching poster.
