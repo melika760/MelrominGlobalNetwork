@@ -15,7 +15,7 @@ const steps = [
   { title: 'Contact details', short: 'Contact', note: 'How to reach your team', icon: Phone,
     description: 'Enter the numbers your company uses for freight enquiries.' },
   { title: 'Freight preferences', short: 'Freight', note: 'How you send cargo', icon: Globe2,
-    description: 'Choose the transport modes your company uses.' },
+    description: 'Choose the modes you typically use. You can still create enquiries for any transport mode.' },
 ];
 const modes = [
   { label: 'Air Freight', value: 'Air Freight', icon: Plane },
@@ -23,12 +23,13 @@ const modes = [
   { label: 'Rail Freight', value: 'Rail Freight', icon: TrainFront },
   { label: 'Road Freight', value: 'Overland Freight', icon: Truck },
 ];
-const initial = { name: '', Address: '', country: null, Phone: '', Mobile: '', transportationtype: [] };
+const initial = { name: '', Address: '', country: null, companyRegistrationNumber: '', Phone: '', Mobile: '', transportationtype: [] };
 
 function errorsFor(step, values) {
   const errors = {};
   if (step === 0) {
     if (!values.name.trim()) errors.name = 'Enter your company name.';
+    if (!values.country) errors.country = 'Select your company’s country.';
     if (!values.Address.trim()) errors.Address = 'Enter your company address.';
   }
   if (step === 1) {
@@ -65,13 +66,16 @@ function Field({ name, label, error, value, onChange, multiline = false, ...prop
   </div>;
 }
 
-function Country({ value, onChange }) {
+function Country({ value, onChange, error }) {
   const [open, setOpen] = useState(false);
   return <div className={styles.field}>
-    <label htmlFor="supplier-country">Country <span className={styles.optional}>Optional</span></label>
+    <label htmlFor="supplier-country">Country</label>
+    <span id="supplier-country-required" className="sr-only">Required</span>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" id="supplier-country" className={styles.countryTrigger}
+        <button type="button" name="country" id="supplier-country" className={styles.countryTrigger}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? 'supplier-country-required supplier-country-error' : 'supplier-country-required'}
           aria-label={value ? `Country: ${value}` : 'Country: Choose a country'}>
           <Globe2 size={17} aria-hidden="true" />
           <span data-empty={!value}>{value || 'Choose a country'}</span>
@@ -84,7 +88,6 @@ function Country({ value, onChange }) {
           <CommandInput placeholder="Search countries…" autoComplete="off" />
           <CommandList>
             <CommandEmpty>No countries found.</CommandEmpty>
-            {value && <CommandItem value="Clear selected country" onSelect={() => { onChange(null); setOpen(false); }}>Clear selection</CommandItem>}
             {Countries.map(({ label, value: country }) => <CommandItem key={country} value={country}
               onSelect={() => { onChange(country); setOpen(false); }}>
               <span>{label}</span>{value === country && <Check size={15} aria-label="Current country" />}
@@ -93,6 +96,7 @@ function Country({ value, onChange }) {
         </Command>
       </PopoverContent>
     </Popover>
+    {error && <p id="supplier-country-error" className={styles.error} role="alert">{error}</p>}
   </div>;
 }
 
@@ -163,7 +167,12 @@ export default function SupplierOnboarding({ onSave, saving, saveError }) {
 
     pending.current = true;
     try {
-      await onSave({ ...values, name: values.name.trim(), Address: values.Address.trim(), Phone: values.Phone.trim(), Mobile: values.Mobile.trim() });
+      const { companyRegistrationNumber, ...details } = values;
+      const registration = companyRegistrationNumber.trim();
+      await onSave({ ...details, name: details.name.trim(), Address: details.Address.trim(),
+        Phone: details.Phone.trim(), Mobile: details.Mobile.trim(),
+        ...(registration ? { companyRegistrationNumber: registration } : {}),
+      });
     } finally {
       pending.current = false;
     }
@@ -197,7 +206,11 @@ export default function SupplierOnboarding({ onSave, saving, saveError }) {
           <div className={styles.inputs}>
             {step === 0 && <>
               {field('name', 'Company name', { autoComplete: 'organization', maxLength: 200, placeholder: 'e.g. Atlas Trading Ltd' })}
-              <Country value={values.country} onChange={value => update('country', value)} />
+              <Country value={values.country} error={visibleError('country')} onChange={value => update('country', value)} />
+              {field('companyRegistrationNumber', <>Company registration number <span className={styles.optional}>Optional</span></>, {
+                required: false, autoCapitalize: 'off', autoComplete: 'off', spellCheck: false, maxLength: 120,
+                placeholder: 'e.g. 01234567 or AB-01234',
+              })}
               {field('Address', 'Company address', { multiline: true, rows: 2, autoComplete: 'street-address', maxLength: 1000, placeholder: 'Street address, city and postcode' })}
             </>}
             {step === 1 && <>

@@ -34,6 +34,7 @@ export default function SupplierCompanyProfile() {
   const services = Array.isArray(company?.transportationtype) ? company.transportationtype.filter(item=>typeof item==='string') : [];
   const fields = company ? [
     ['Company name',company.name],['Country',company.country],
+    ['Company registration number',company.companyRegistrationNumber],
     ['Company address',company.Address],['Company phone',company.Phone],
     ['Mobile number',company.Mobile],['Freight preferences',services.map(item=>item==='Overland Freight'?'Road Freight':item).join(', ')],
   ] : [];

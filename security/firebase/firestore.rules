@@ -125,15 +125,20 @@ service cloud.firestore {
       return profile.userId == uid && profile.role == "Supplier" &&
         profile.get("supplierCompanySetup", "") == "complete";
     }
+    function nonblankSupplierText(value, maximum) {
+      return boundedText(value, maximum) && value.matches("(?s).*[^\\s\\p{Z}\\p{Cc}\\p{Cf}].*");
+    }
     function validPrivateSupplierProfile(data, uid) {
       let fields = supplierProfileFields().concat(["userId"]);
-      return data.keys().hasOnly(fields) && data.keys().hasAll(fields) &&
+      return data.keys().hasOnly(fields.concat(["companyRegistrationNumber"])) && data.keys().hasAll(fields) &&
         data.userId == uid && data.role == "Supplier" &&
         boundedText(data.name, 200) && data.name.size() > 0 &&
         boundedText(data.Address, 1000) && data.Address.size() > 0 &&
         boundedText(data.Phone, 120) && data.Phone.size() > 10 &&
         boundedText(data.Mobile, 120) && data.Mobile.size() > 10 &&
-        (data.country == null || boundedText(data.country, 100)) &&
+        nonblankSupplierText(data.country, 100) &&
+        (!("companyRegistrationNumber" in data) ||
+          nonblankSupplierText(data.companyRegistrationNumber, 120)) &&
         data.transportationtype is list && data.transportationtype.size() in [1, 2, 3, 4] &&
         data.transportationtype.toSet().size() == data.transportationtype.size() &&
         data.transportationtype.hasOnly(["Air Freight", "Sea Freight", "Rail Freight", "Overland Freight"]);

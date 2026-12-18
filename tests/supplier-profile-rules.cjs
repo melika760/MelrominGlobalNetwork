@@ -41,7 +41,7 @@ function roleData(actor, role = 'Supplier') {
 }
 
 const company = (uid) => ({
-  name: 'Staging Example Ltd', Address: '1 Example Docks', country: null,
+  name: 'Staging Example Ltd', Address: '1 Example Docks', country: 'United Kingdom',
   Phone: '+442079460123', Mobile: '+447700900123', transportationtype: ['Sea Freight', 'Overland Freight'],
   userId: uid, role: 'Supplier',
 });
@@ -74,6 +74,15 @@ async function run() {
   await deny(complete(fresh, { ...supplier, unexpectedField: true }));
   await deny(complete(fresh, { ...supplier, name: '' }));
   await deny(complete(fresh, { ...supplier, Phone: '123' }));
+  const missingCountry = { ...supplier };
+  delete missingCountry.country;
+  await deny(complete(fresh, missingCountry));
+  for (const country of [null, '', '  \t', '\u00a0\u2003', 42, true, ['United Kingdom'], 'x'.repeat(101)]) {
+    await deny(complete(fresh, { ...supplier, country }));
+  }
+  for (const companyRegistrationNumber of [null, '', '  \t', '\u00a0\u2003', 42, true, ['0042'], 'x'.repeat(121)]) {
+    await deny(complete(fresh, { ...supplier, companyRegistrationNumber }));
+  }
   await deny(complete(fresh, { ...supplier, transportationtype: ['Sea Freight', 'Sea Freight'] }));
   await deny(complete(fresh, { ...supplier, transportationtype: [] }));
   await deny(complete(fresh, supplier, fresh.uid, { role: 'Forwarder' }));
@@ -84,7 +93,7 @@ async function run() {
   assert.deepEqual((await getDocFromServer(row(fresh, 'Suppliers'))).data(), supplier);
   await deny(complete(fresh));
   for (const [key, value] of Object.entries({
-    name: 'Changed', country: 'France', Phone: '+442079460126', Mobile: '+447700900126',
+    name: 'Changed', country: 'France', Phone: '+442079460126', Mobile: '+447700900126', companyRegistrationNumber: '00123',
     Address: '2 Example Docks', transportationtype: ['Air Freight'], userId: 'different-owner', role: 'Forwarder',
   })) await deny(updateDoc(row(fresh, 'Suppliers'), { [key]: value }));
   await deny(deleteDoc(row(fresh, 'Suppliers')));
@@ -111,7 +120,7 @@ async function run() {
   await deny(setDoc(row(old, 'users'), oldRole)); // Stale pre-release tab must not strand a new account.
   await seed('users', old.uid, oldRole);
   const oldCompanyId = 'legacy-profile-' + stamp;
-  const oldCompany = { ...company(old.uid), name: 'Existing Example Ltd' };
+  const oldCompany = { ...company(old.uid), name: 'Existing Example Ltd', country: null };
   await seed('Suppliers', oldCompanyId, oldCompany);
   await seed('supplierOnboardingBlocked', old.uid, { blocked: true });
   const oldOwnerRead = await getDocsFromServer(query(collection(old.db, 'Suppliers'), where('userId', '==', old.uid)));
@@ -139,8 +148,21 @@ async function run() {
   await deny(updateDoc(row(reviewed, 'users'), { supplierCompanySetup: 'pending' }));
   await deny(complete(reviewed));
   await seed('users', reviewed.uid, roleData(reviewed));
-  await complete(reviewed);
+  const registered = { ...company(reviewed.uid), country: 'Côte d’Ivoire', companyRegistrationNumber: '0007/AB-É・۱۲' };
+  await complete(reviewed, registered);
+  assert.deepEqual((await getDocFromServer(row(reviewed, 'Suppliers'))).data(), registered);
   assert.equal((await getDocFromServer(row(reviewed, 'users'))).data().supplierCompanySetup, 'complete');
+  await deny(updateDoc(row(reviewed, 'Suppliers'), { companyRegistrationNumber: '0042' }));
+
+  // Saved profile preferences are not authorisation for enquiry modes.
+  const seaOnly = await account('sea-only', 'Supplier');
+  await complete(seaOnly, { ...company(seaOnly.uid), transportationtype: ['Sea Freight'] });
+  for (const transportation of ['Air', 'Sea', 'Rail', 'Overland']) {
+    const shipment = { userId: seaOnly.uid, Commodity: 'Staging mode check', transportation };
+    const shipmentRef = row(seaOnly, 'ShippingData', 'modes-' + transportation + '-' + stamp);
+    await setDoc(shipmentRef, shipment);
+    assert.deepEqual((await getDocFromServer(shipmentRef)).data(), shipment);
+  }
 
   // Other existing permissions do not depend on new completion markers.
   const shipment = { userId: old.uid, Commodity: 'Staging fixtures' };
@@ -152,7 +174,7 @@ async function run() {
   assert.equal((await getDocFromServer(row(old, 'ForwarderDirectory', 'example-' + stamp))).data().name, 'Staging Forwarder');
   await deny(getDocFromServer(row(anonymous, 'ForwarderDirectory', 'example-' + stamp)));
 
-  console.log('PASS Supplier profile policy: first atomic setup, immutable canonical/legacy profiles, owner-scoped reads, private preflight guards and preserved shipment/directory access.');
+  console.log('PASS Supplier profile policy: first atomic setup, immutable canonical/legacy profiles, owner-scoped reads, private preflight guards, mandatory country, optional registration, and unrestricted mode selection within existing Supplier shipment permissions.');
 }
 
 run().catch((error) => { console.error(error); process.exitCode = 1; }).finally(
