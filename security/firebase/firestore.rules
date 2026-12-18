@@ -114,6 +114,30 @@ service cloud.firestore {
     function supplierProfileFields() {
       return ["name", "Address", "country", "Phone", "Mobile", "transportationtype", "role"];
     }
+    function supplierSetupPending(uid) {
+      let profile = get(/databases/$(database)/documents/users/$(uid)).data;
+      return profile.userId == uid && profile.role == "Supplier" &&
+        profile.get("supplierCompanySetup", "") == "pending" &&
+        !exists(/databases/$(database)/documents/supplierOnboardingBlocked/$(uid));
+    }
+    function supplierSetupConsumed(uid) {
+      let profile = getAfter(/databases/$(database)/documents/users/$(uid)).data;
+      return profile.userId == uid && profile.role == "Supplier" &&
+        profile.get("supplierCompanySetup", "") == "complete";
+    }
+    function validPrivateSupplierProfile(data, uid) {
+      let fields = supplierProfileFields().concat(["userId"]);
+      return data.keys().hasOnly(fields) && data.keys().hasAll(fields) &&
+        data.userId == uid && data.role == "Supplier" &&
+        boundedText(data.name, 200) && data.name.size() > 0 &&
+        boundedText(data.Address, 1000) && data.Address.size() > 0 &&
+        boundedText(data.Phone, 120) && data.Phone.size() > 10 &&
+        boundedText(data.Mobile, 120) && data.Mobile.size() > 10 &&
+        (data.country == null || boundedText(data.country, 100)) &&
+        data.transportationtype is list && data.transportationtype.size() in [1, 2, 3, 4] &&
+        data.transportationtype.toSet().size() == data.transportationtype.size() &&
+        data.transportationtype.hasOnly(["Air Freight", "Sea Freight", "Rail Freight", "Overland Freight"]);
+    }
     function forwarderProfileFields() {
       return ["name", "Address", "country", "Phone", "Mobile", "transportationtype", "Experience", "description", "role"];
     }
@@ -160,22 +184,30 @@ service cloud.firestore {
     match /users/{uid} {
       allow get, list: if isOwner(resource.data);
       allow create: if signedIn() && uid == me() && isOwner(request.resource.data) &&
-        !verifiedLegacyForwarderCompanyReader(uid) && validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email &&
+        !verifiedLegacyForwarderCompanyReader(uid) &&
+        !exists(/databases/$(database)/documents/supplierOnboardingBlocked/$(uid)) &&
+        validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email &&
         ((request.resource.data.role == "Supplier" &&
-          request.resource.data.keys().hasOnly(["userId", "role", "email"])) ||
+          request.resource.data.keys().hasOnly(["userId", "role", "email", "supplierCompanySetup"]) &&
+          request.resource.data.supplierCompanySetup == "pending") ||
           (request.resource.data.keys().hasOnly(["userId", "role", "email", "forwarderCompanySetup"]) &&
            request.resource.data.role == "Forwarder" && request.resource.data.forwarderCompanySetup == "pending" &&
            !exists(/databases/$(database)/documents/forwarderOnboardingBlocked/$(uid))));
-      // Owner may only consume a provisioned Forwarder setup alongside both first writes.
-      // No client may grant/reopen setup or change identity, roles, or email here.
+      // Owners may only consume a provisioned one-time setup alongside the first company write.
+      // No client may grant/reopen setup or change identity, roles, or email.
       allow update: if signedIn() && uid == me() && isOwner(resource.data) &&
-        forwarderSetupPending(uid) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["forwarderCompanySetup"]) &&
-        request.resource.data.forwarderCompanySetup == "complete" &&
-        !exists(/databases/$(database)/documents/Forwarders/$(uid)) &&
-        !exists(/databases/$(database)/documents/ForwarderDirectory/$(uid)) &&
-        existsAfter(/databases/$(database)/documents/Forwarders/$(uid)) &&
-        existsAfter(/databases/$(database)/documents/ForwarderDirectory/$(uid));
+        ((forwarderSetupPending(uid) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["forwarderCompanySetup"]) &&
+          request.resource.data.forwarderCompanySetup == "complete" &&
+          !exists(/databases/$(database)/documents/Forwarders/$(uid)) &&
+          !exists(/databases/$(database)/documents/ForwarderDirectory/$(uid)) &&
+          existsAfter(/databases/$(database)/documents/Forwarders/$(uid)) &&
+          existsAfter(/databases/$(database)/documents/ForwarderDirectory/$(uid))) ||
+         (supplierSetupPending(uid) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["supplierCompanySetup"]) &&
+          request.resource.data.supplierCompanySetup == "complete" &&
+          !exists(/databases/$(database)/documents/Suppliers/$(uid)) &&
+          existsAfter(/databases/$(database)/documents/Suppliers/$(uid))));
     }
 
     // Cutover guard for pre-existing company owners (including legacy non-canonical IDs).
@@ -184,14 +216,17 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Private cutover metadata for existing, ambiguous, or otherwise ineligible accounts.
+    // Never permit client reads or writes.
+    match /supplierOnboardingBlocked/{uid} {
+      allow read, write: if false;
+    }
+
     match /Suppliers/{docId} {
       allow get, list: if isOwner(resource.data) && hasRole("Supplier");
-      allow create: if isOwner(request.resource.data) && hasRole("Supplier") &&
-        request.resource.data.keys().hasOnly(supplierProfileFields().concat(["userId"])) &&
-        request.resource.data.role == "Supplier";
-      allow update: if isOwner(resource.data) && hasRole("Supplier") &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(supplierProfileFields()) &&
-        request.resource.data.role == "Supplier";
+      allow create: if signedIn() && docId == me() && supplierSetupPending(docId) &&
+        supplierSetupConsumed(docId) && validPrivateSupplierProfile(request.resource.data, docId);
+      // Completed company profiles (canonical or legacy IDs) cannot be changed or deleted by clients.
     }
 
     match /Forwarders/{docId} {

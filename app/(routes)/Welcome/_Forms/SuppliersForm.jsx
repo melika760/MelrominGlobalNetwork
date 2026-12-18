@@ -1,48 +1,37 @@
-"use client";
-import React, { useState } from 'react';
-import { collection, addDoc } from "firebase/firestore";
-import { auth, db } from '@/config/firebaseConfig';
-import { useAuthState } from 'react-firebase-hooks/auth';
+'use client';
+
+import { useState } from 'react';
+import { doc, writeBatch } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
+import { auth, db } from '@/config/firebaseConfig';
+import SupplierOnboarding from './SupplierOnboarding';
 
-import SupForms from '@/app/_components/Supforms'
+export default function SuppliersForm({ uid }) {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const router = useRouter();
 
-const SuppliersForm = () => {
-    const router=useRouter();
-    const [loading,setLoading]=useState(false)
-const [user]=useAuthState(auth)
-    const Addfirebase=async(formData)=>{
-        if (!user) {
-            console.error("User is not authenticated");
-            router.push("/sign-up")
-            return;
-          }
-      
-          setLoading(true);
-          try{
-            const docref=await addDoc(collection(db,"Suppliers"),{
-                name:formData.companyname,
-                Address:formData.Address,
-                country:formData.selectedCounty,
-                Phone:formData.Phone,
-                Mobile:formData.Mobile,
-                transportationtype:formData.transportation,
-                role:"Supplier",
-                userId: user.uid
-            })
-            console.log("Document written with ID: ", docref.id);
-
-          }catch(error){console.error("Error adding document: ", error);
-
-          }
-          setLoading(false);
-          router.replace("/dashboard/profile");
+  async function save(values) {
+    if (auth.currentUser?.uid !== uid) {
+      setSaveError('Your sign-in changed. Sign in again before saving this profile.');
+      return;
     }
-  return (
-    <div>
-      <SupForms onAdd={Addfirebase} loading={loading}/>
-    </div>
-  )
-}
+    setSaving(true);
+    setSaveError('');
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'Suppliers', uid), { ...values, role: 'Supplier', userId: uid });
+      batch.update(doc(db, 'users', uid), { supplierCompanySetup: 'complete' });
+      await batch.commit();
+      if (auth.currentUser?.uid === uid) router.replace('/dashboard/profile');
+    } catch (error) {
+      setSaveError(error.code === 'permission-denied'
+        ? 'We couldn’t complete this profile. If it’s already set up, visit your company profile to request an update.'
+        : 'We couldn’t save your profile. Your entries are still here. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  }
 
-export default SuppliersForm
+  return <SupplierOnboarding onSave={save} saving={saving} saveError={saveError} />;
+}

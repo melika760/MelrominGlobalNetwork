@@ -140,33 +140,6 @@ const sendDatastofrwd=async(forwarder,user,inquiery)=>{
         console.log(error);
     }
 }
-const EditSupplierprofile=async(FormsData,user)=>{
-    try {
-        const q = query(collection(db, "Suppliers"), where("userId", "==", user.uid));
-        const querySnapshot = await getDocs(q);
-    
-        if (!querySnapshot.empty) {
-          const userDoc = querySnapshot.docs[0];
-          const docRef = doc(db, "Suppliers", userDoc.id);
-          await updateDoc(docRef, {
-            name: FormsData.companyname || "", 
-            Address: FormsData.Address || "",
-            country: FormsData.selectedCounty || "",
-            Phone: FormsData.Phone || "",
-            Mobile: FormsData.Mobile || "",
-            transportationtype: FormsData.transportation || [],
-            role: "Supplier",
-          });
-    
-          toast("Your profile updated successfully!")
-        } else {
-          console.error("No document found for user ID:", user.uid);
-        }
-      } catch (error) {
-        console.error("Error updating document:", error);
-      }
-    
-}
 const fetchQuotes = async (userId) => {
   try {
     const q = query(collection(db, "Quotes"), where("forwarderId", "==", userId));
@@ -187,7 +160,6 @@ export default{
     UpdatingInquieries,
     getForwardersByCountry,
     sendDatastofrwd,
-    EditSupplierprofile,
     fetchQuotes,
     getContracts,
     getUsers,
