@@ -74,7 +74,7 @@ function Country({ value, onChange, error }) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button type="button" name="country" id="supplier-country" className={styles.countryTrigger}
-          aria-invalid={error ? true : undefined}
+          data-invalid={error ? 'true' : undefined}
           aria-describedby={error ? 'supplier-country-required supplier-country-error' : 'supplier-country-required'}
           aria-label={value ? `Country: ${value}` : 'Country: Choose a country'}>
           <Globe2 size={17} aria-hidden="true" />

@@ -58,7 +58,7 @@
 }
 .field textarea {display:block;resize:vertical;min-height:65px;}
 .field :is(input,textarea)::placeholder,.countryTrigger [data-empty=true] {color:#566981;}
-.field [aria-invalid=true] {border-color:#c34754;}
+.field [aria-invalid=true],.countryTrigger[data-invalid=true] {border-color:#c34754;}
 .countryTrigger {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.65rem;text-align:left;}
 .countryTrigger svg {color:#3b587a;}
 .countryMenu {
