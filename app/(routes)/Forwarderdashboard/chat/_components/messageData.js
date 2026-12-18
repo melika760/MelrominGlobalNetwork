@@ -1,5 +1,6 @@
 import { addDoc, collection, doc, getDocFromServer, onSnapshot, orderBy, query, serverTimestamp, updateDoc, where } from 'firebase/firestore';
 import { db } from '@/config/firebaseConfig';
+import { localDateLabel } from '../../_components/workspaceDates';
 
 export const roomIdIsValid = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
 
@@ -30,7 +31,6 @@ export function updatePreview(roomId,content) {
   return updateDoc(doc(db,'chatrooms',roomId),{lastMessage:content || 'Image',timestamp:serverTimestamp()});
 }
 
-const shipDate = new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const clock = new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit'});
-export const fullDay = date => shipDate.format(date);
+export const fullDay = date => localDateLabel(date.getTime());
 export const messageTime = date => clock.format(date);
