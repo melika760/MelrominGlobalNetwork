@@ -8,8 +8,9 @@ import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '@/config/firebaseConfig';
 import PrivateAttachment from '@/app/_components/PrivateAttachment';
 import { dateLabel } from '../../_components/overviewData';
-import { forwarderContractHref, forwarderEnquiryHref, forwarderRoutes as paths } from '../../_components/workspaceRoutes';
-import { getContractContext, getForwarderContracts } from './contractData';
+import { forwarderContractHref, forwarderEnquiryHref, forwarderRoutes } from '../../_components/workspaceRoutes';
+import { supplierContractHref, supplierRoutes } from '../../../dashboard/_components/workspaceRoutes';
+import { getContractContext, getParticipantContracts } from './contractData';
 import styles from '../contracts.module.css';
 
 function Status({ value }) {
@@ -25,10 +26,10 @@ function State({ title, children, Icon=FileCheck2, action }) {
     <h2 id="contracts-state">{title}</h2><p>{children}</p>{action}
   </section>;
 }
-function Open({row}) {
-  return <Link className={styles.open} aria-label={'View contract: '+row.title} href={forwarderContractHref(row.id)}>View contract <ArrowRight size={15} aria-hidden="true"/></Link>;
+function Open({row,contractHref}) {
+  return <Link className={styles.open} aria-label={'View contract: '+row.title} href={contractHref(row.id)}>View contract <ArrowRight size={15} aria-hidden="true"/></Link>;
 }
-function List({ rows }) {
+function List({ rows, contractHref }) {
   return <>
     <div className={styles.tablePanel}>
       <table className={styles.table}>
@@ -37,7 +38,7 @@ function List({ rows }) {
         <tbody>{rows.map(row=><tr key={row.id}>
           <th scope="row"><div className={styles.rowName}><span className={styles.fileIcon}><FileText size={18} aria-hidden="true" /></span><span>{row.title}</span></div></th>
           <td><Status value={row.status}/></td><td><Money row={row}/></td><td className={styles.date}>{row.delivery}</td>
-          <td><Open row={row}/></td>
+          <td><Open row={row} contractHref={contractHref}/></td>
         </tr>)}</tbody>
       </table>
     </div>
@@ -45,17 +46,17 @@ function List({ rows }) {
       <div className={styles.cardHead}><span className={styles.fileIcon}><FileText size={17} aria-hidden="true" /></span><Status value={row.status}/></div>
       <h2>{row.title}</h2>
       <dl className={styles.cardFacts}><div><dt>Agreed amount</dt><dd><Money row={row}/></dd></div><div><dt>Agreed delivery</dt><dd>{row.delivery}</dd></div></dl>
-      <Open row={row}/>
+      <Open row={row} contractHref={contractHref}/>
     </li>)}</ul>
   </>;
 }
-function Detail({row,uid}) {
+function Detail({row,uid,paths,role}) {
   const [context,setContext]=useState(null);
   useEffect(()=>{
     let live=true;
-    getContractContext(row,uid).then(value=>{if(live)setContext(value||false);},()=>{if(live)setContext(false);});
+    getContractContext(row,uid,role).then(value=>{if(live)setContext(value||false);},()=>{if(live)setContext(false);});
     return ()=>{live=false;};
-  },[row,uid]);
+  },[row,uid,role]);
 
   return <>
     <Link className={styles.back} href={paths.contracts}><ArrowLeft size={16} aria-hidden="true"/>All contracts</Link>
@@ -76,7 +77,7 @@ function Detail({row,uid}) {
           {context===null ? <p role="status">Checking linked enquiry…</p> : context?.enquiry ? <>
             <strong>{context.enquiry.title}</strong>
             <p>{context.enquiry.origin} <ArrowRight size={13} aria-hidden="true"/> {context.enquiry.destination} <span>· {context.enquiry.mode}</span></p>
-            <Link className={styles.open} href={forwarderEnquiryHref(context.enquiry.id)}>View enquiry <ArrowRight size={15} aria-hidden="true"/></Link>
+            {role==='Forwarder' && <Link className={styles.open} href={forwarderEnquiryHref(context.enquiry.id)}>View enquiry <ArrowRight size={15} aria-hidden="true"/></Link>}
           </> : <p>No linked enquiry is available for this contract.</p>}
           {context?.roomId && <Link className={styles.secondary} href={paths.messages+'?chatroomId='+encodeURIComponent(context.roomId)}><MessageSquare size={16} aria-hidden="true"/>Open conversation</Link>}
         </div>
@@ -94,21 +95,24 @@ function Detail({row,uid}) {
   </>;
 }
 
-export default function ForwarderContracts() {
+export default function ContractsWorkspace({role='Forwarder'}) {
+  const supplier=role==='Supplier';
+  const paths=supplier ? supplierRoutes : forwarderRoutes;
+  const contractHref=supplier ? supplierContractHref : forwarderContractHref;
   const [user]=useAuthState(auth), uid=user?.uid;
   const id=useSearchParams().get('contractId');
   const [attempt,retry]=useState(0),[result,setResult]=useState(null);
   useEffect(()=>{
     if(!uid) return;
     let live=true;
-    getForwarderContracts(uid).then(rows=>{if(live)setResult({uid,attempt,rows});},
+    getParticipantContracts(uid).then(rows=>{if(live)setResult({uid,attempt,rows});},
       ()=>{if(live)setResult({uid,attempt,rows:null});});
     return ()=>{live=false;};
   },[uid,attempt]);
   const current=uid && result?.uid===uid && result.attempt===attempt ? result : null;
   const row=id && current?.rows?.find(item=>item.id===id);
   return <div className={styles.page} aria-busy={!current}>
-    {row ? <Detail key={row.id+':'+uid} row={row} uid={uid}/> : <>
+    {row ? <Detail key={row.id+':'+uid+':'+role} row={row} uid={uid} paths={paths} role={role}/> : <>
       <header className={styles.header}>
         <div><p className={styles.kicker}><i aria-hidden="true"/>Freight operations</p><h1>Contracts</h1><p className={styles.subtitle}>Agreements and documents for your freight enquiries.</p></div>
         {current?.rows?.length>0 && !id && <span className={styles.total}>{current.rows.length} {current.rows.length===1?'contract':'contracts'}</span>}
@@ -116,7 +120,7 @@ export default function ForwarderContracts() {
       {!current ? <p className={styles.loading} role="status">Loading contracts…</p>
         : !current.rows ? <State Icon={CircleAlert} title="Couldn’t load contracts" action={<button type="button" className={styles.primary} onClick={()=>retry(n=>n+1)}>Try again</button>}>Check your connection and try again.</State>
         : id ? <State Icon={CircleAlert} title="Contract unavailable" action={<Link className={styles.primary} href={paths.contracts}>Back to contracts</Link>}>This contract isn’t available to your account.</State>
-        : current.rows.length ? <List rows={current.rows}/>
+        : current.rows.length ? <List rows={current.rows} contractHref={contractHref}/>
         : <State title="No contracts yet" action={<Link className={styles.primary} href={paths.messages}>Open Messages <ArrowRight size={16} aria-hidden="true"/></Link>}>Once you agree terms, submit the official contract from its freight conversation.</State>}
     </>}
   </div>;

@@ -102,8 +102,8 @@
 
 /* Conversation-only mobile chrome; the shared navigation returns with the list. */
 @media(max-width:760px) {
-  .shell:has([data-forwarder-chat-active=true]) :is(.topbar,.bottomNav) {display:none;}
-  .shell:has([data-forwarder-chat-active=true]) .main {padding-bottom:0;}
+  .shell:has(:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true])) :is(.topbar,.bottomNav) {display:none;}
+  .shell:has(:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true])) .main {padding-bottom:0;}
 }
 
 .navLink[href^='mailto:'] .navText {white-space:normal;line-height:1.27;}

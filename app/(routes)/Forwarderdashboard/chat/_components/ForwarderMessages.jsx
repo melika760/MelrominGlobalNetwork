@@ -10,12 +10,23 @@ import PrivateAttachment from '@/app/_components/PrivateAttachment';
 import { validPrivateFile } from '@/app/_utils/private-files';
 import { dateLabel, displayMode, label, millis } from '../../_components/overviewData';
 import { forwarderEnquiryHref, forwarderRoutes } from '../../_components/workspaceRoutes';
+import { supplierRoutes } from '../../../dashboard/_components/workspaceRoutes';
+import { requestedDelivery } from '../../../dashboard/Shipping/_components/shipDisplay';
 import MessageComposer from './MessageComposer';
-import { findEnquiry, fullDay, messageTime, roomIdIsValid, saveMessage, subscribeMessages, subscribeRooms, updatePreview } from './messageData';
+import { findEnquiry, fullDay, messageTime, readForwarderCompanyName, roomIdIsValid, saveMessage, subscribeMessages, subscribeRooms, supplierForwarderId, updatePreview } from './messageData';
 import styles from '../messages.module.css';
 
-const path=forwarderRoutes.messages;
-const roomHref=id=>path+'?chatroomId='+encodeURIComponent(id);
+const workspaces = {
+  Forwarder: {
+    name: 'Forwarder', other: 'Supplier', path: forwarderRoutes.messages, enquiries: forwarderRoutes.enquiries,
+    hint: 'Open an assigned enquiry to message its supplier.', enquiryHref: forwarderEnquiryHref,
+  },
+  Supplier: {
+    name: 'Supplier', other: 'Forwarder', path: supplierRoutes.messages, enquiries: supplierRoutes.enquiries,
+    hint: 'After a forwarder starts a conversation about a shared enquiry, it appears here.',
+  },
+};
+const roomHref=(path,id)=>path+'?chatroomId='+encodeURIComponent(id);
 const topic=room=>label(room.usersData?.Commodity,'Freight conversation');
 const dateOf=value=>{const time=millis(value);return time === null ? null : new Date(time);};
 const initials=value=>value.toUpperCase().split(/\s+/).slice(0,2).map(word=>word[0]).join('');
@@ -28,18 +39,18 @@ function Prompt({ icon:Icon, title, children, action, href, retry }) {
   </div>;
 }
 
-function Rooms({rooms, selectedId, loading, failed, retry}) {
+function Rooms({rooms, selectedId, loading, failed, retry, workspace}) {
   return <aside className={styles.rooms} aria-label="Conversation list">
-    <header className={styles.listHeader}><div><p>Supplier correspondence</p><h2>Conversations</h2></div>
+    <header className={styles.listHeader}><div><p>{workspace.other} correspondence</p><h2>Conversations</h2></div>
       {!loading&&!failed&&rooms.length>0&&<span>{rooms.length}</span>}
     </header>
     {loading?<p className={styles.state} role="status">Loading conversations…</p>
       :failed?<Prompt icon={Inbox} title="Couldn’t load conversations" retry={retry}>Check your connection and try again.</Prompt>
-      :rooms.length===0?<Prompt icon={MessageSquare} title="No conversations yet" href={forwarderRoutes.enquiries} action="View enquiries">
-        Open an assigned enquiry to message its supplier.</Prompt>
+      :rooms.length===0?<Prompt icon={MessageSquare} title="No conversations yet" href={workspace.enquiries} action="View enquiries">
+        {workspace.hint}</Prompt>
       :<ul className={styles.roomList}>{rooms.map(room=>{
         const name=topic(room),date=dateOf(room.timestamp);
-        return <li key={room.id}><Link href={roomHref(room.id)} aria-current={selectedId===room.id?'page':undefined}>
+        return <li key={room.id}><Link href={roomHref(workspace.path,room.id)} aria-current={selectedId===room.id?'page':undefined}>
           <span className={styles.avatar} aria-hidden="true">{initials(name)}</span>
           <span className={styles.roomCopy}><strong>{name}</strong>
             <small>{label(room.lastMessage,'No messages yet')}</small></span>
@@ -50,15 +61,21 @@ function Rooms({rooms, selectedId, loading, failed, retry}) {
   </aside>;
 }
 
-function Shipment({room,uid,beforeToggle}) {
+function Shipment({room,uid,beforeToggle,workspace}) {
   const [result,setResult]=useState(null);
+  const role=workspace.name;
+  const supplier=room.usersData?.Supplier;
+  const forwarder=room.usersData?.userfwd;
+  const members=JSON.stringify(room.users || null);
   const quoteId=room.quoteId;
+  const scope=JSON.stringify([uid,role,quoteId,supplier,forwarder,members]);
   useEffect(()=>{
     let active=true;
-    findEnquiry(room,uid).then(quote=>{if(active)setResult({quoteId,quote});},()=>{if(active)setResult({quoteId,quote:null});});
+    const request={quoteId,users:JSON.parse(members),usersData:{Supplier:supplier,userfwd:forwarder}};
+    findEnquiry(request,uid,role).then(quote=>{if(active)setResult({scope,quote});},()=>{if(active)setResult({scope,quote:null});});
     return ()=>{active=false;};
-  },[room,uid,quoteId]);
-  const quote=result?.quoteId===quoteId?result?.quote:null;
+  },[uid,role,quoteId,supplier,forwarder,members,scope]);
+  const quote=result?.scope===scope?result.quote:null;
   if (!quote) return null;
   return <details className={styles.shipment}>
     <summary aria-label="Freight enquiry details" onClick={beforeToggle}><PackageOpen size={18} aria-hidden="true" /><strong>Freight enquiry</strong>
@@ -67,15 +84,18 @@ function Shipment({room,uid,beforeToggle}) {
     <div className={styles.shipmentBody}>
       <dl>
         <div><dt>Transport</dt><dd>{displayMode(quote.transportation)}</dd></div>
-        <div><dt>Delivery date</dt><dd>{dateLabel(millis(quote.date))}</dd></div>
+        <div><dt>Delivery date</dt><dd>{role==='Supplier'?requestedDelivery(quote.date):dateLabel(millis(quote.date))}</dd></div>
         <div><dt>Gross weight</dt><dd>{label(quote.GrossWeight,typeof quote.GrossWeight==='number'&&Number.isFinite(quote.GrossWeight)?String(quote.GrossWeight):'Not specified')}</dd></div>
+        {role==='Supplier'&&[
+          ['Dimensions',quote.Dimenssion],['Temperature control',quote.Temprature],['Notes',quote.Note],
+        ].filter(([,value])=>typeof value==='string'&&value.trim()).map(([title,value])=><div key={title}><dt>{title}</dt><dd>{value}</dd></div>)}
       </dl>
-      <Link href={forwarderEnquiryHref(quote.id)}>View enquiry <ArrowRight size={15} aria-hidden="true" /></Link>
+      {workspace.enquiryHref&&<Link href={workspace.enquiryHref(quote.id)}>View enquiry <ArrowRight size={15} aria-hidden="true" /></Link>}
     </div>
   </details>;
 }
 
-function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
+function ChatPane({room,uid,workspace,onComposerFocus,onComposerBlur}) {
   const [revision,retry]=useState(0);
   const [history,setHistory]=useState(null);
   const [text,setText]=useState('');
@@ -95,6 +115,16 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
     if (view) follow.current=view.scrollHeight-view.scrollTop-view.clientHeight<48;
   };
   const roomId=room.id;
+  const peer=workspace.name==='Supplier'?supplierForwarderId(room,uid):null;
+  const [directory,setDirectory]=useState(null);
+  useEffect(()=>{
+    if(!peer) return;
+    let active=true;
+    readForwarderCompanyName(peer).then(name=>{if(active)setDirectory({peer,uid,name});},
+      ()=>{if(active)setDirectory({peer,uid,name:null});});
+    return ()=>{active=false;};
+  },[peer,uid]);
+  const company=directory?.peer===peer&&directory?.uid===uid?directory.name:null;
   useEffect(()=>{
     isMounted.current=true;
     return ()=>{isMounted.current=false;};
@@ -146,11 +176,11 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
   }
   return <section className={styles.chat} aria-labelledby="thread-title">
     <header className={styles.threadHeader}>
-      <Link href={path} className={styles.mobileBack} aria-label="Back to conversations"><ArrowLeft size={21} aria-hidden="true" /></Link>
+      <Link href={workspace.path} className={styles.mobileBack} aria-label="Back to conversations"><ArrowLeft size={21} aria-hidden="true" /></Link>
       <span className={styles.avatar} aria-hidden="true">{initials(topic(room))}</span>
-      <div><h2 id="thread-title">{topic(room)}</h2><p>Supplier conversation</p></div>
+      <div><h2 id="thread-title">{topic(room)}</h2><p>{company || workspace.other + ' conversation'}</p></div>
     </header>
-    <Shipment room={room} uid={uid} beforeToggle={rememberScrollPosition} />
+    <Shipment room={room} uid={uid} beforeToggle={rememberScrollPosition} workspace={workspace} />
     <div className={styles.history} ref={scroll} data-message-history tabIndex={0} aria-label="Conversation history"
       onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent}
       onBlur={()=>{scrollIntent.current=0;}}
@@ -179,7 +209,7 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
           return <li key={message.id}>
             {divider&&<p className={styles.day}><span>{day}</span></p>}
             <article className={styles.message} data-mine={mine}>
-              <span className="sr-only">{mine?'You':'Supplier'}:</span>
+              <span className="sr-only">{mine?'You':workspace.other}:</span>
               <div className={styles.bubble}>
                 {message.image&&<PrivateAttachment path={message.image} scope="chat-files" room={roomId} viewerId={uid}
                   alt="Freight conversation image" className={styles.messageImage}/>}
@@ -191,12 +221,14 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
         })}</ol>}
       </div>
     </div>
-    <MessageComposer room={room} uid={uid} text={text} setText={setText} image={image} setImage={setImage} issue={issue}
+    <MessageComposer room={room} uid={uid} role={workspace.name} text={text} setText={setText} image={image} setImage={setImage} issue={issue}
       sending={sending} onSend={send} onFocus={()=>{rememberScrollPosition();onComposerFocus();}} onBlur={onComposerBlur}/>
   </section>;
 }
 
-export default function ForwarderMessages() {
+export default function ForwarderMessages({ role = 'Forwarder' }) {
+  const workspace=workspaces[role] || workspaces.Forwarder;
+  const path=workspace.path;
   const [user]=useAuthState(auth),uid=user?.uid;
   const id=useSearchParams().get('chatroomId');
   const [revision,retry]=useState(0);
@@ -234,13 +266,14 @@ export default function ForwarderMessages() {
     };
   },[focused,id]);
 
-  return <div className={styles.page} data-open={open} data-forwarder-chat-active={Boolean(selected)} data-keyboard={narrowKeyboard}
+  return <div className={styles.page} data-open={open} data-forwarder-chat-active={workspace.name==='Forwarder'?Boolean(selected):undefined}
+    data-supplier-chat-active={workspace.name==='Supplier'?Boolean(selected):undefined} data-keyboard={narrowKeyboard}
     style={narrowKeyboard?{'--chat-visible-height':keyboard.height+'px','--chat-visible-top':keyboard.top+'px'}:undefined}>
-    <header className={styles.pageHead}><p><span/>Freight operations</p><h1>Messages</h1></header>
+    <header className={styles.pageHead}><p><span/>{workspace.name==='Supplier'?'Supplier workspace':'Freight operations'}</p><h1>Messages</h1></header>
     <div className={styles.split}>
-      <Rooms rooms={rooms} selectedId={selected?.id} loading={!data} failed={data?.failed} retry={()=>retry(n=>n+1)}/>
+      <Rooms rooms={rooms} selectedId={selected?.id} loading={!data} failed={data?.failed} retry={()=>retry(n=>n+1)} workspace={workspace}/>
       <div className={styles.pane}>
-        {selected?<ChatPane key={selected.id} room={selected} uid={uid}
+        {selected?<ChatPane key={uid+':'+selected.id} room={selected} uid={uid} workspace={workspace}
           onComposerFocus={()=>{initialViewport.current=vvHeight();setKeyboard(null);setFocused(true);}}
           onComposerBlur={()=>setFocused(false)}/>
           :<div className={styles.unselected}>

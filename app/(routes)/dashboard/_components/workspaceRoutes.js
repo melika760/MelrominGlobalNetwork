@@ -21,3 +21,4 @@ export const accountLinks = [
 ];
 export const supplierEnquiryHref = id => supplierRoutes.history + '&enquiryId=' + encodeURIComponent(id);
 export const supplierChatHref = id => supplierRoutes.messages + '?chatroomId=' + encodeURIComponent(id);
+export const supplierContractHref = id => supplierRoutes.contracts + '?contractId=' + encodeURIComponent(id);

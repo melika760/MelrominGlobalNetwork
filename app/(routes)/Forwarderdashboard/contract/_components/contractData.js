@@ -25,20 +25,22 @@ export function shapeContract(row) {
     created:millis(data.createdAt), delivery:dateLabel(millis(data.agreedDate)), ...contractAmount(data),
   };
 }
-export async function getForwarderContracts(uid) {
+export async function getParticipantContracts(uid) {
   const result=await getDocsFromServer(query(collection(db,'contracts'),where('users','array-contains',uid)));
   return result.docs.map(shapeContract).sort((a,b)=>(b.created??-Infinity)-(a.created??-Infinity) || a.id.localeCompare(b.id));
 }
-export async function getContractContext(contract,uid) {
+export async function getContractContext(contract,uid,role='Forwarder') {
   if (!contract.roomId) return null;
   const snap=await getDocFromServer(doc(db,'chatrooms',contract.roomId));
   if (!snap.exists()) return null;
   const room={...snap.data(),id:snap.id};
-  if (!room.users?.includes(uid) || room.usersData?.userfwd!==uid) return null;
-  const data=await findEnquiry(room,uid).catch(()=>null);
+  const supplier=role==='Supplier';
+  const roleUid=supplier ? room.usersData?.Supplier : room.usersData?.userfwd;
+  if (!room.users?.includes(uid) || roleUid!==uid) return null;
+  const data=await findEnquiry(room,uid,role).catch(()=>null);
   return {roomId:room.id, enquiry:data && {
     id:data.id, title:label(data.Commodity,'Freight enquiry'),
     origin:label(data.selectedCounty,'Origin not recorded'),destination:label(data.destination,'Destination not recorded'),
-    mode:displayMode(data.transportation),
+    mode:supplier && Array.isArray(data.transportation) ? data.transportation.map(displayMode).join(' / ') || 'Not specified' : displayMode(data.transportation),
   }};
 }
