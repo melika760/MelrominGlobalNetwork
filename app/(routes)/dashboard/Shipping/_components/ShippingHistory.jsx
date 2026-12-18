@@ -7,26 +7,30 @@ import globalapi from '@/app/_utils/globalapi';
 import CheckData from './CheckData';
 import Image from 'next/image';
 
-const ShippingHistory = () => {
-  const [shippingData, setShippingData] = useState([]);
+const ShippingHistory = ({ initialEnquiryId = null }) => {
+  const [history, setHistory] = useState(null);
   const [user] = useAuthState(auth);
-const[edit,setEdit]=useState(null);
+  const [selectedId, setSelectedId] = useState(initialEnquiryId);
+  const uid = user?.uid;
   useEffect(() => {
-    const fetchData = async () => {
-      try {
- const data= await globalapi.getDatas(user)
-        setShippingData(data);
-      } catch (error) {
-        setShippingData([]);
-      }
-    };
-    fetchData();
-  }, [user]);
-  const ChangeContent=(item)=>{
-   setEdit(item)
-      }
+    if (!uid) return;
+    let current = true;
+    globalapi.getDatas({uid}).then(data => {
+      if (current) setHistory({ uid, data: Array.isArray(data) ? data : null });
+    }).catch(() => {
+      if (current) setHistory({ uid, data: null });
+    });
+    return () => { current = false; };
+  }, [uid]);
+  if (history?.uid !== uid || !history) return <p role="status" className="p-6">Loading enquiries…</p>;
+  if (!history.data) return <p role="status" className="p-6">Your enquiries couldn’t load.</p>;
+  const shippingData = history.data;
+  // Select only from the existing owner-scoped query. Never read the URL-provided ID directly.
+  const edit = selectedId ? shippingData.find(item => item.id === selectedId) : null;
+  const ChangeContent = item => setSelectedId(item.id);
   return (
 <div>
+ {selectedId && !edit && <p role="status" className="px-6 pt-4">This enquiry is not available.</p>}
  {!edit ? 
  (<div className='p-4 sm:p-6'>
     <div className='md:grid-cols-5 md:grid hidden items-center justify-between p-4 border-b bg-gray-200'>
@@ -38,10 +42,10 @@ const[edit,setEdit]=useState(null);
     </div>
     <div>
       {shippingData.length > 0 ? (
-        shippingData.map((item, index) => (
+        shippingData.map((item) => (
          
             <div
-            key={index}
+            key={item.id}
             className='md:grid-cols-5 grid grid-cols-1 items-center md:justify-between gap-4 p-4 border-b hover:bg-gray-50 transition-colors duration-300'
           >
             <p className='text-sm sm:text-base text-gray-800'><span className='font-semibold text-sm sm:text-base text-gray-700 md:hidden sm:block'>Commodity:</span> {item.Commodity}</p>
@@ -55,14 +59,14 @@ const[edit,setEdit]=useState(null);
        
         ))
       ) : (<div className="flex flex-col justify-center text-center items-center">
-        <Image src="/img8.png" className='object-contain ' width={300} height={100}/>
+        <Image src="/img8.png" alt="" className='object-contain ' width={300} height={100}/>
           <p className='text-center text-gray-500'>No shipping data available.</p>
       </div>
       
       )}
     </div>
    
-    </div>):(<CheckData datas={edit} back={()=>setEdit(null)}/>)}
+    </div>):(<CheckData datas={edit} back={()=>setSelectedId(null)}/>)}
   
     </div>
   );

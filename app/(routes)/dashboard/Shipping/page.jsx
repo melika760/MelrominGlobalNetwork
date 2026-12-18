@@ -1,5 +1,6 @@
 "use client"
-import React, { useState } from "react";
+import React, { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Shippingform from "./_components/Shippingform";
 import ShippingHistory from "./_components/ShippingHistory";
 import { Button } from "@/components/ui/button";
@@ -9,9 +10,9 @@ import { toast } from "sonner";
 import Forwarderslist from "./_components/Forwarderslist";
 import globalapi from "@/app/_utils/globalapi";
 
-const Shipping = () => {
+const Shipping = ({ initialTab, enquiryId }) => {
     const [loading, setLoading] = useState(false);
-    const [tab, setTab] = useState("form");
+    const [tab, setTab] = useState(initialTab);
     const [submitted, setSubmitted] = useState(null);
     const [user] = useAuthState(auth);
     const addEnquiry = async (formData) => {
@@ -34,7 +35,7 @@ const Shipping = () => {
     const secondtoggle = () => setTab("history");
     const isOpen = tab === "form";
     const secondOpen = tab === "history";
-    const content = secondOpen ? <ShippingHistory /> : submitted ? (
+    const content = secondOpen ? <ShippingHistory initialEnquiryId={enquiryId} /> : submitted ? (
       <Forwarderslist selectedCountry={submitted.destination} inquiery={submitted} transportation={submitted.transportation}/>
     ) : <Shippingform onAdd={addEnquiry} loading={loading}/>;
     return (
@@ -50,4 +51,16 @@ const Shipping = () => {
     );
 };
 
-export default Shipping;
+function ShippingEntry() {
+    const params = useSearchParams();
+    const tab = params.get("view") === "history" ? "history" : "form";
+    const id = params.get("enquiryId");
+    const enquiryId = tab === "history" && /^[A-Za-z0-9_-]{1,128}$/.test(id || "") ? id : null;
+    return <Shipping key={tab + ":" + (enquiryId || "")} initialTab={tab} enquiryId={enquiryId} />;
+}
+
+export default function ShippingPage() {
+    return <Suspense fallback={<p role="status" className="p-6">Loading enquiries…</p>}>
+        <ShippingEntry />
+    </Suspense>;
+}
