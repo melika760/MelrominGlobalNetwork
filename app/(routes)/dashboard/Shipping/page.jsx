@@ -13,7 +13,7 @@ import ShippingHistory from './_components/ShippingHistory';
 import Forwarderslist from './_components/Forwarderslist';
 import styles from './supplierEnquiries.module.css';
 
-function Shipping({ tab, enquiryId }) {
+function Shipping({ tab, enquiryId, matching }) {
   const [user] = useAuthState(auth);
   const router = useRouter();
   const busy = useRef(false);
@@ -27,8 +27,8 @@ function Shipping({ tab, enquiryId }) {
     setLoading(true);
     setError('');
     try {
-      await globalapi.addData(formData, user);
-      setSubmitted(formData);
+      const saved = await globalapi.addData(formData, user);
+      setSubmitted({ id:saved.id, payload:formData });
       window.scrollTo({ top: 0, behavior: 'instant' });
       return true;
     } catch {
@@ -63,9 +63,9 @@ function Shipping({ tab, enquiryId }) {
       </Link>
     </nav>
 
-    {tab === 'history' ? <ShippingHistory uid={user?.uid} initialEnquiryId={enquiryId} /> :
-      submitted ? <Forwarderslist selectedCountry={submitted.destination} inquiery={submitted}
-        transportation={submitted.transportation} onViewHistory={() => router.push(routes.history)} onStartNew={startNew} /> :
+    {tab === 'history' ? <ShippingHistory uid={user?.uid} initialEnquiryId={enquiryId} matching={matching} /> :
+      submitted ? <Forwarderslist key={submitted.id} enquiryId={submitted.id} selectedCountry={submitted.payload.destination} inquiery={submitted.payload}
+        transportation={submitted.payload.transportation} onViewHistory={() => router.push(routes.history)} onStartNew={startNew} /> :
         <Shippingform onAdd={addEnquiry} loading={loading} error={error} />}
   </div>;
 }
@@ -75,7 +75,8 @@ function ShippingEntry() {
   const tab = params.get('view') === 'history' ? 'history' : 'form';
   const id = params.get('enquiryId');
   const enquiryId = tab === 'history' && /^[A-Za-z0-9_-]{1,128}$/.test(id || '') ? id : null;
-  return <Shipping key={tab + ':' + (enquiryId || '')} tab={tab} enquiryId={enquiryId} />;
+  const matching = Boolean(enquiryId && params.get('matching') === '1');
+  return <Shipping key={tab + ':' + (enquiryId || '')} tab={tab} enquiryId={enquiryId} matching={matching} />;
 }
 
 export default function ShippingPage() {

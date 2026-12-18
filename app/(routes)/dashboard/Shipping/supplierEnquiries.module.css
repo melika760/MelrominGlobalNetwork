@@ -100,3 +100,6 @@
   .factCard,.notes { padding:.73rem; }
   .notes dl { grid-template-columns:1fr; }
 }
+
+.detailActions { display:flex; flex-wrap:wrap; align-items:center; gap:.48rem; }
+.matchHint { margin:.7rem 0; color:#465e79; font-size:.82rem; }

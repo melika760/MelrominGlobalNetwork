@@ -158,18 +158,39 @@ async function run() {
   const seaOnly = await account('sea-only', 'Supplier');
   await complete(seaOnly, { ...company(seaOnly.uid), transportationtype: ['Sea Freight'] });
   for (const transportation of ['Air', 'Sea', 'Rail', 'Overland']) {
-    const shipment = { userId: seaOnly.uid, Commodity: 'Staging mode check', transportation };
+    const shipment = { userId: seaOnly.uid, Commodity: 'Staging mode check', origin: 'Netherlands', destination: 'United Kingdom', transportation };
     const shipmentRef = row(seaOnly, 'ShippingData', 'modes-' + transportation + '-' + stamp);
     await setDoc(shipmentRef, shipment);
     assert.deepEqual((await getDocFromServer(shipmentRef)).data(), shipment);
   }
 
   // Other existing permissions do not depend on new completion markers.
-  const shipment = { userId: old.uid, Commodity: 'Staging fixtures' };
+  const core = { userId: old.uid, Commodity: 'Staging fixtures' };
+  const shipment = { ...core, origin: 'Côte d’Ivoire', destination: 'United Kingdom' };
   const shipmentRef = row(old, 'ShippingData', 'example-' + stamp);
   await setDoc(shipmentRef, shipment);
   assert.deepEqual((await getDocFromServer(shipmentRef)).data(), shipment);
   await deny(getDocFromServer(row(other, 'ShippingData', 'example-' + stamp)));
+  await deny(updateDoc(row(other, 'ShippingData', 'example-' + stamp), { Commodity: 'Unrelated change' }));
+
+  for (const [name, badRoute] of Object.entries({
+    'missing-origin': { destination: shipment.destination },
+    'missing-destination': { origin: shipment.origin },
+    'empty-origin': { origin: '', destination: shipment.destination },
+    'null-destination': { origin: shipment.origin, destination: null },
+    'blank-destination': { origin: shipment.origin, destination: '\t \n\u00a0\u200b' },
+    'long-origin': { origin: 'A'.repeat(101), destination: shipment.destination },
+    'untyped-destination': { origin: shipment.origin, destination: 52 },
+  })) {
+    await deny(setDoc(row(old, 'ShippingData', name + '-' + stamp), { ...core, ...badRoute }));
+  }
+  const historicalId = 'historic-shipment-' + stamp;
+  await seed('ShippingData', historicalId, core);
+  const historicalRef = row(old, 'ShippingData', historicalId);
+  await updateDoc(historicalRef, { Commodity: 'Historical details updated' });
+  assert.deepEqual((await getDocFromServer(historicalRef)).data(), { ...core, Commodity: 'Historical details updated' });
+  await deny(updateDoc(row(other, 'ShippingData', historicalId), { Commodity: 'Unrelated change' }));
+  console.log('PASS Supplier enquiry route rules: complete and bounded nonblank countries required for create; historical owner updates and role scope unchanged.');
   await seed('ForwarderDirectory', 'example-' + stamp, { name: 'Staging Forwarder' });
   assert.equal((await getDocFromServer(row(old, 'ForwarderDirectory', 'example-' + stamp))).data().name, 'Staging Forwarder');
   await deny(getDocFromServer(row(anonymous, 'ForwarderDirectory', 'example-' + stamp)));

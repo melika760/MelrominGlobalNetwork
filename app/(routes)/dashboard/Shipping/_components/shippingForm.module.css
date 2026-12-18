@@ -25,8 +25,8 @@
 .heading h3 {font-size:clamp(1.13rem,2.3vw,1.52rem);font-weight:850;letter-spacing:-.035em;line-height:1.23;margin:0;}
 .heading h3:focus {outline:none;}
 .heading p {font-size:.81rem;color:var(--body);margin:.2rem 0 0;line-height:1.48;}
-.routeForm {display:grid;gap:.7rem;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;}
-.routeIcon {margin-bottom:.87rem;color:var(--teal);}
+.routeForm {display:grid;gap:.7rem;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:start;}
+.routeIcon {margin-top:2.1rem;color:var(--teal);}
 .grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.82rem .9rem;align-items:start;}
 .stack {display:grid;gap:.9rem;}
 .field {display:grid;gap:.32rem;min-width:0;}
@@ -37,7 +37,7 @@
   border-radius:.63rem;font-size:1rem;color:var(--ink);line-height:1.42;width:100%;}
 .field :is(input,textarea)::placeholder,.country [data-empty=true] {color:#61778f;}
 .field textarea {min-height:4.4rem;resize:vertical;display:block;}
-.field [aria-invalid=true] {border-color:#be4252;}
+.field [aria-invalid=true],.country[data-invalid=true] {border-color:#be4252;}
 .country {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.52rem;text-align:left;}
 .country span {overflow-wrap:anywhere;}
 .country svg {color:#416182;}

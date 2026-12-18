@@ -9,9 +9,18 @@ test('requested delivery accepts UK dates and rejects impossible dates', () => {
   assert.equal(parseDateInput('31/04/2028'), null);
 });
 
-test('new enquiries retain the existing required cargo and delivery fields', () => {
+test('new enquiries require both countries and retain existing cargo and delivery requirements', () => {
   const values = initialEnquiry();
-  assert.deepEqual(formErrors(0, values), {});
+  assert.deepEqual(formErrors(0, values), {
+    selectedCounty: 'Choose the origin country.', destination: 'Choose the destination country.',
+  });
+  assert.deepEqual(formErrors(0, { ...values, selectedCounty: 'Germany' }), {
+    destination: 'Choose the destination country.',
+  });
+  assert.deepEqual(formErrors(0, { ...values, selectedCounty: '\u200b', destination: 'A'.repeat(101) }), {
+    selectedCounty: 'Choose the origin country.', destination: 'Choose the destination country.',
+  });
+  assert.deepEqual(formErrors(0, { ...values, selectedCounty: 'Côte d’Ivoire', destination: 'United Kingdom' }), {});
   assert.deepEqual(Object.keys(formErrors(1, values)).sort(),
     ['Commodity', 'Dimenssion', 'GrossWeight', 'HS', 'Temprature', 'VolumeWeight']);
   assert.deepEqual(Object.keys(formErrors(3, values)).sort(), ['Note', 'Special']);
@@ -38,4 +47,19 @@ test('an edit preserves historical types and does not invent absent fields', () 
   assert.equal(patch.date, recordedDate);
   assert.equal(patch.transportation, 'Overland');
   assert.equal(patch.Note, undefined);
+});
+
+
+test('a historical edit may leave an absent route unchanged but cannot clear an existing country', () => {
+  const partial = { destination: 'United Kingdom', Commodity: 'Pumps' };
+  const initial = initialEnquiry(partial);
+  const touchedCargo = { ...initial, Commodity: 'Industrial pumps' };
+  assert.deepEqual(formErrors(0, touchedCargo, initial), {});
+  assert.equal(enquiryPayload(touchedCargo, partial, initial).selectedCounty, undefined);
+  assert.deepEqual(formErrors(0, { ...touchedCargo, destination: null }, initial), {
+    destination: 'Choose the destination country.',
+  });
+  const populatedRoute = { ...touchedCargo, selectedCounty: 'Netherlands' };
+  assert.deepEqual(formErrors(0, populatedRoute, initial), {});
+  assert.equal(enquiryPayload(populatedRoute, partial, initial).selectedCounty, 'Netherlands');
 });

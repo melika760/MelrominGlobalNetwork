@@ -74,7 +74,22 @@ export function initialEnquiry(row) {
   };
 }
 
+function validRoute(value) {
+  // Match Firestore's bounded, non-blank country text check.
+  return typeof value === 'string' && [...value].length <= 100 && /[^\s\p{Z}\p{Cc}\p{Cf}]/u.test(value);
+}
+
+export function routeRequired(name, values, unchangedLegacy) {
+  return !unchangedLegacy || validRoute(unchangedLegacy[name]) || values[name] !== unchangedLegacy[name];
+}
+
 export function formErrors(step, values, unchangedLegacy) {
+  if (step === 0) {
+    const routes = [['selectedCounty', 'origin'], ['destination', 'destination']];
+    return Object.fromEntries(routes
+      .filter(([name]) => routeRequired(name, values, unchangedLegacy) && !validRoute(values[name]))
+      .map(([name, label]) => [name, `Choose the ${label} country.`]));
+  }
   const fields = step === 1 ? cargoFields : step === 3 ? deliveryFields : [];
   const errors = Object.fromEntries(fields.filter(({ name }) => !values[name].trim() && (!unchangedLegacy || values[name] !== unchangedLegacy[name]))
     .map(({ name, label }) => [name, `Enter ${label.toLowerCase()}.`]));

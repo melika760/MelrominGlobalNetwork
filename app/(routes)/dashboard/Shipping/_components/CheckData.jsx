@@ -2,10 +2,11 @@
 
 import { useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Box, CalendarDays, Edit3, MapPin, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Box, CalendarDays, Edit3, MapPin, Search, Truck } from 'lucide-react';
 import { auth } from '@/config/firebaseConfig';
 import globalapi from '@/app/_utils/globalapi';
-import { supplierRoutes as routes } from '../../_components/workspaceRoutes';
+import { supplierRoutes as routes, supplierEnquiryHref } from '../../_components/workspaceRoutes';
+import { hasMatchingCriteria } from './savedEnquiry';
 import Shippingform from './Shippingform';
 import { modePresentation, requestedDelivery, shown } from './shipDisplay';
 import styles from '../supplierEnquiries.module.css';
@@ -23,6 +24,7 @@ export default function CheckData({ enquiry, uid, onSaved, feedback }) {
   const [error, setError] = useState('');
   const busy = useRef(false);
   const [name, ModeIcon] = modePresentation(enquiry.transportation);
+  const canMatch = hasMatchingCriteria(enquiry);
 
   async function save(formData) {
     if (busy.current) return false;
@@ -68,11 +70,17 @@ export default function CheckData({ enquiry, uid, onSaved, feedback }) {
           <h2>{shown(enquiry.Commodity, 'Untitled enquiry')}</h2>
           <p className={styles.detailMode}><ModeIcon size={17} aria-hidden="true" />{name}</p>
         </div>
-        <button className={styles.secondary} type="button" onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}>
-          <Edit3 size={17} aria-hidden="true" /> Edit enquiry
-        </button>
+        <div className={styles.detailActions}>
+          {canMatch && <Link className={styles.primary} href={supplierEnquiryHref(enquiry.id) + '&matching=1'}>
+            <Search size={17} aria-hidden="true" /> Find forwarders
+          </Link>}
+          <button className={styles.secondary} type="button" onClick={() => { setEditing(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}>
+            <Edit3 size={17} aria-hidden="true" /> Edit enquiry
+          </button>
+        </div>
       </header>
 
+      {!canMatch && <p className={styles.matchHint}>Add a destination and transport mode to this enquiry to find forwarders.</p>}
       <div className={styles.routePanel}>
         <div><span><MapPin size={17} aria-hidden="true" /> Origin</span><strong>{shown(enquiry.origin)}</strong></div>
         <div className={styles.routeConnector}><ArrowRight size={20} aria-hidden="true" /></div>

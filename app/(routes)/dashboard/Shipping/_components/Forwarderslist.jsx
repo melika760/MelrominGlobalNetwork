@@ -33,7 +33,7 @@ function ResultsState({ icon: Icon, title, description, busy, action }) {
   </div>;
 }
 
-function MatchCard({ carrier, selected, shared, sharing, onSelect }) {
+function MatchCard({ carrier, selected, shared, sharing, unlinked, onSelect }) {
   const name = clean(carrier.name) || 'Unnamed forwarder';
   const location = clean(carrier.country);
   const description = clean(carrier.description);
@@ -58,6 +58,7 @@ function MatchCard({ carrier, selected, shared, sharing, onSelect }) {
     {modes.length > 0 && <ul className={styles.tags} aria-label={'Services listed by ' + name}>
       {modes.map(mode => <li key={mode}>{mode}</li>)}
     </ul>}
+    {unlinked && !shared && <p className={styles.historyNote}>Previously contacted. Older shares aren’t linked to this enquiry.</p>}
     {(description || experience) && <details className={styles.details}>
       <summary>Company details <ChevronDown size={16} aria-hidden="true" /></summary>
       {experience && <p><strong>Years of experience:</strong> {experience}</p>}
@@ -66,8 +67,13 @@ function MatchCard({ carrier, selected, shared, sharing, onSelect }) {
   </li>;
 }
 
-export default function Forwarderslist({ selectedCountry, inquiery, transportation, onViewHistory, onStartNew }) {
+export default function Forwarderslist(props) {
   const [user, authLoading] = useAuthState(auth);
+  const key = JSON.stringify([user?.uid, props.enquiryId]);
+  return <MatchingWorkspace key={key} {...props} user={user} authLoading={authLoading} />;
+}
+
+function MatchingWorkspace({ enquiryId, selectedCountry, inquiery, transportation, onViewHistory, onStartNew, user, authLoading }) {
   const [result, setResult] = useState(null);
   const [retry, setRetry] = useState(0);
   const [selection, setSelection] = useState(() => new Set());
@@ -77,30 +83,39 @@ export default function Forwarderslist({ selectedCountry, inquiery, transportati
   const sending = useRef(false);
   const title = useRef(null);
   const uid = user?.uid;
-  const requestKey = JSON.stringify([uid, selectedCountry, transportation, retry]);
+  const requestKey = JSON.stringify([uid, enquiryId, selectedCountry, transportation, retry]);
   const loaded = result?.key === requestKey;
   const carriers = loaded ? result.carriers : [];
-  const selectedCarriers = carriers.filter(carrier => selection.has(carrier.userId) && !shared.has(carrier.userId));
+  const allShared = new Set([...(loaded ? result.serverShared : []), ...shared]);
+  const selectedCarriers = carriers.filter(carrier => selection.has(carrier.userId) && !allShared.has(carrier.userId));
 
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
 
   useEffect(() => {
-    if (!uid) return;
+    if (!uid || !enquiryId) return;
     let active = true;
-    globalapi.getForwardersByCountry(selectedCountry, transportation).then(items => {
-      if (!active) return;
-      // Group duplicate projections by recipient to keep one share per forwarder.
-      const seen = new Set();
-      const carriers = items.filter(carrier => {
-        const key = carrier.userId || carrier.id;
-        if (seen.has(key)) return false;
-        seen.add(key);
-        return true;
-      });
-      setResult({ key: requestKey, carriers, error: false });
-    }, () => { if (active) setResult({ key: requestKey, carriers: [], error: true }); });
+    async function load() {
+      try {
+        const items = await globalapi.getForwardersByCountry(selectedCountry, transportation);
+        // Group duplicate projections by recipient to keep one share per forwarder.
+        const seen = new Set();
+        const carriers = items.filter(carrier => {
+          const key = carrier.userId || carrier.id;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+        const { shared: serverShared, unlinkedRecipients } = carriers.length
+          ? await globalapi.getSharedRecipientsForEnquiry(enquiryId, uid, carriers)
+          : { shared: [], unlinkedRecipients: [] };
+        if (active) setResult({ key: requestKey, carriers, serverShared, unlinkedRecipients, error: false });
+      } catch {
+        if (active) setResult({ key: requestKey, carriers: [], serverShared: [], unlinkedRecipients: [], error: true });
+      }
+    }
+    load();
     return () => { active = false; };
-  }, [uid, selectedCountry, transportation, requestKey]);
+  }, [uid, enquiryId, selectedCountry, transportation, requestKey]);
 
   function toggle(id) {
     if (sending.current) return;
@@ -114,28 +129,35 @@ export default function Forwarderslist({ selectedCountry, inquiery, transportati
   }
 
   async function share() {
-    if (sending.current || !uid || auth.currentUser?.uid !== uid || !selectedCarriers.length) return;
+    if (sending.current || !enquiryId || !uid || auth.currentUser?.uid !== uid || !selectedCarriers.length) return;
     sending.current = true;
     setSharing(true);
     setNotice(null);
     const accepted = [];
+    let sent = 0;
+    let already = 0;
     let failed = 0;
     try {
       // Preserve existing independent quote + access batches, one recipient at a time.
       for (const carrier of selectedCarriers) {
         if (auth.currentUser?.uid !== uid) break;
         try {
-          if (await globalapi.sendDatastofrwd(carrier, user, inquiery)) accepted.push(carrier.userId);
-          else failed += 1;
+          const outcome = await globalapi.sendDatastofrwd(carrier, user, inquiery, enquiryId);
+          if (outcome === 'shared' || outcome === 'already-shared') {
+            accepted.push(carrier.userId);
+            if (outcome === 'shared') sent += 1;
+            else already += 1;
+          } else failed += 1;
         } catch {
           failed += 1;
         }
       }
       setShared(current => new Set([...current, ...accepted]));
       setSelection(current => new Set([...current].filter(id => !accepted.includes(id))));
-      const success = accepted.length ? 'Enquiry shared with ' + accepted.length + ' ' + (accepted.length === 1 ? 'forwarder.' : 'forwarders.') : '';
+      const success = sent ? 'Enquiry shared with ' + sent + ' ' + (sent === 1 ? 'forwarder.' : 'forwarders.') : '';
+      const previous = already ? (already === 1 ? '1 forwarder already had this enquiry.' : already + ' forwarders already had this enquiry.') : '';
       const error = failed ? (failed === 1 ? '1 forwarder could not receive the enquiry.' : failed + ' forwarders could not receive the enquiry.') + ' Try sharing again.' : '';
-      if (success || error) setNotice({ success, error });
+      if (success || previous || error) setNotice({ success, previous, error });
     } finally {
       sending.current = false;
       setSharing(false);
@@ -164,9 +186,10 @@ export default function Forwarderslist({ selectedCountry, inquiery, transportati
       {historyAction}
     </header>
     <div className={styles.body}>
-      {authLoading || (uid && !loaded) ? <ResultsState icon={LoaderCircle} title="Finding forwarders" description="Checking the directory for this route." busy />
+      {authLoading || (uid && enquiryId && !loaded) ? <ResultsState icon={LoaderCircle} title="Finding forwarders" description="Checking the directory for this route." busy />
         : !uid ? <ResultsState icon={CircleAlert} title="Sign in to view matches" description="You need a Supplier account to view the directory." />
-        : result?.error ? <ResultsState icon={CircleAlert} title="Could not load forwarders" description="Your enquiry is saved. Try loading the directory again."
+        : !enquiryId ? <ResultsState icon={CircleAlert} title="Save this enquiry before sharing" description="Open a saved enquiry to find forwarders and manage sharing." />
+        : result?.error ? <ResultsState icon={CircleAlert} title="Could not load forwarders" description="Your enquiry is saved. Try loading matches and sharing history again."
           action={<button type="button" className={styles.secondary} onClick={() => setRetry(n => n + 1)}>Try again</button>} />
         : !carriers.length ? <ResultsState icon={Building2} title="No matching forwarders" description="Your enquiry is saved. The directory has no matching entries for this destination and mode."
           action={onStartNew && <button type="button" className={styles.secondary} onClick={onStartNew}>Create another enquiry</button>} />
@@ -177,12 +200,13 @@ export default function Forwarderslist({ selectedCountry, inquiery, transportati
           </div>
           <ul className={styles.grid}>
             {carriers.map(carrier => <MatchCard key={carrier.id} carrier={carrier}
-              selected={selection.has(carrier.userId)} shared={shared.has(carrier.userId)} sharing={sharing}
+              selected={selection.has(carrier.userId)} shared={allShared.has(carrier.userId)} sharing={sharing}
+              unlinked={result.unlinkedRecipients.includes(carrier.userId)}
               onSelect={() => toggle(carrier.userId)} />)}
           </ul>
           <div className={styles.sharing}>
             <div>
-              <strong>{shared.size > 0 ? shared.size + ' already shared' : 'Share your enquiry'}</strong>
+              <strong>{allShared.size > 0 ? allShared.size + ' already shared' : 'Share your enquiry'}</strong>
               <p>{selectedCarriers.length ? selectedCarriers.length + ' selected' : 'Select one or more forwarders above.'}</p>
             </div>
             <button className={styles.primary} type="button" onClick={share} disabled={sharing || !selectedCarriers.length}>
@@ -194,6 +218,7 @@ export default function Forwarderslist({ selectedCountry, inquiery, transportati
           <div aria-live="polite" aria-atomic="true">
             {notice && <div className={styles.notice} data-error={Boolean(notice.error)}>
               {notice.success && <p>{notice.success}</p>}
+              {notice.previous && <p>{notice.previous}</p>}
               {notice.error && <p>{notice.error}</p>}
             </div>}
           </div>

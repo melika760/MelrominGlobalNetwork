@@ -7,7 +7,7 @@ import { Countries } from '@/app/constants/constants';
 import { Calendar } from '@/components/ui/calendar';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { cargoFields, deliveryFields, enquiryPayload, enquiryValueLabel, formErrors, formatDateInput, initialEnquiry, modes, parseDateInput } from './enquiryFormData';
+import { cargoFields, deliveryFields, enquiryPayload, enquiryValueLabel, formErrors, formatDateInput, initialEnquiry, modes, parseDateInput, routeRequired } from './enquiryFormData';
 import styles from './shippingForm.module.css';
 
 const steps = [
@@ -20,16 +20,17 @@ const steps = [
 const modeIcons = { Air: Plane, Sea: Ship, Rail: TrainFront, Overland: Truck };
 const dateErrorIdSuffix = '-date-error';
 
-function Country({ label, value, onChange }) {
+function Country({ name, label, value, onChange, required, error }) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const hasValue = typeof value === 'string' && !!value.trim();
   const display = hasValue ? Countries.find(item => item.value === value)?.label || value : 'Choose a country';
   return <div className={styles.field}>
-    <label htmlFor={id}>{label} <span className={styles.optional}>Optional</span></label>
+    <label htmlFor={id}>{label} <span id={id + '-requirement'} className={styles.optional}>{required ? 'Required' : 'Optional'}</span></label>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button type="button" id={id} className={styles.country} aria-label={`${label}: ${display}`}>
+        <button type="button" id={id} name={name} className={styles.country} aria-label={`${label}: ${display}`}
+          data-invalid={error ? true : undefined} aria-describedby={id + '-requirement' + (error ? ' ' + id + '-error' : '')}>
           <Globe2 size={17} aria-hidden="true" /><span data-empty={!hasValue}>{display}</span><ChevronDown size={16} aria-hidden="true" />
         </button>
       </PopoverTrigger>
@@ -48,6 +49,7 @@ function Country({ label, value, onChange }) {
         </Command>
       </PopoverContent>
     </Popover>
+    {error && <p className={styles.fieldError} id={id + '-error'} role="alert">{error}</p>}
   </div>;
 }
 
@@ -113,8 +115,8 @@ function TransportModes({ value, onChange }) {
   </fieldset>;
 }
 
-function YesNo({ name, label, value, onChange }) {
-  return <fieldset className={styles.group}>
+function YesNo({ name, label, value, onChange, hintId }) {
+  return <fieldset className={styles.group} aria-describedby={hintId}>
     <legend>{label}</legend>
     <div className={styles.binary}>
       {['No', 'Yes'].map(item => <label key={item} className={styles.binaryChoice}>
@@ -207,7 +209,7 @@ export default function Shippingform({ onAdd, loading, initialValues, mode = 'cr
       go(step + 1);
       return;
     }
-    for (const previous of [1, 3]) {
+    for (const previous of [0, 1, 3]) {
       const invalid = Object.keys(formErrors(previous, values, unchangedLegacy));
       if (invalid.length) {
         setAttempted(old => ({ ...old, ...Object.fromEntries(invalid.map(name => [name,true])) }));
@@ -256,16 +258,21 @@ export default function Shippingform({ onAdd, loading, initialValues, mode = 'cr
         <div><h3 tabIndex={-1} ref={title}>{current.headline}</h3><p>{current.intro}</p></div>
       </header>
       {step === 0 && <div className={styles.routeForm}>
-        <Country label="Origin" value={values.selectedCounty} onChange={value => update('selectedCounty', value)} />
+        <Country name="selectedCounty" label="Origin" value={values.selectedCounty} onChange={value => update('selectedCounty', value)}
+          required={routeRequired('selectedCounty', values, unchangedLegacy)} error={attempted.selectedCounty ? errors.selectedCounty : undefined} />
         <ArrowRightLeft size={17} className={styles.routeIcon} aria-hidden="true" />
-        <Country label="Destination" value={values.destination} onChange={value => update('destination', value)} />
+        <Country name="destination" label="Destination" value={values.destination} onChange={value => update('destination', value)}
+          required={routeRequired('destination', values, unchangedLegacy)} error={attempted.destination ? errors.destination : undefined} />
       </div>}
       {step === 1 && <div className={styles.grid}>{cargoFields.map(field => showField(field))}</div>}
       {step === 2 && <div className={styles.stack}>
         <TransportModes value={values.transportation} onChange={value => update('transportation', value)} />
-        <div className={styles.grid}>
-          <YesNo label="Switch" name="Switch" value={values.Switch} onChange={value => update('Switch', value)} />
-          <YesNo label="Transit" name="transit" value={values.transit} onChange={value => update('transit', value)} />
+        <div className={styles.stack}>
+          <p className={styles.hint} id={id + '-transport-help'}>If you select Yes, add the details in Notes so your forwarder knows what to arrange.</p>
+          <div className={styles.grid}>
+            <YesNo label="Switch" name="Switch" value={values.Switch} onChange={value => update('Switch', value)} hintId={id + '-transport-help'} />
+            <YesNo label="Transit" name="transit" value={values.transit} onChange={value => update('transit', value)} hintId={id + '-transport-help'} />
+          </div>
         </div>
       </div>}
       {step === 3 && <div className={styles.stack}>

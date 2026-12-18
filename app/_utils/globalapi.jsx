@@ -1,5 +1,8 @@
-import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc, writeBatch} from "firebase/firestore";
+import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc} from "firebase/firestore";
 import {  db } from "@/config/firebaseConfig";
+import { createSupplierEnquirySharing } from './supplierEnquirySharing.mjs';
+
+const { getSharedRecipientsForEnquiry, sendDatastofrwd } = createSupplierEnquirySharing(db);
 const addData=async(formData,user)=>{
     return addDoc(collection(db, "ShippingData"), {
         Commodity: formData.Commodity,
@@ -119,26 +122,6 @@ const getForwardersByCountry = async (country, transportation) => {
         throw error;
     }
 };
-const sendDatastofrwd=async(forwarder,user,inquiery)=>{
-    try {
-        const quote = doc(collection(db, "Quotes"));
-        const batch = writeBatch(db);
-        batch.set(quote, {
-            ...inquiery,
-            SupplierId: user.uid,
-            forwarderId: forwarder.userId,
-            forwarderName: forwarder.name,
-        });
-        batch.set(doc(db, "quoteAccess", quote.id), {
-            supplierUid: user.uid,
-            forwarderUid: forwarder.userId,
-        });
-        await batch.commit();
-        return true;
-    } catch {
-        return false;
-    }
-}
 const fetchQuotes = async (userId) => {
   try {
     const q = query(collection(db, "Quotes"), where("forwarderId", "==", userId));
@@ -158,6 +141,7 @@ export default{
     getDatas,
     UpdatingInquieries,
     getForwardersByCountry,
+    getSharedRecipientsForEnquiry,
     sendDatastofrwd,
     fetchQuotes,
     getContracts,

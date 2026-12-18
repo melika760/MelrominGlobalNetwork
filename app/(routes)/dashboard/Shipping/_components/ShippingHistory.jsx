@@ -2,12 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, ClipboardList, Inbox, Plus, TriangleAlert } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CalendarDays, ClipboardList, Inbox, Plus, TriangleAlert } from 'lucide-react';
 import { collection, getDocsFromServer, query, where } from 'firebase/firestore';
 import { db } from '@/config/firebaseConfig';
 import { supplierRoutes as routes, supplierEnquiryHref } from '../../_components/workspaceRoutes';
 import { deliveryTime, modePresentation, requestedDelivery, shown } from './shipDisplay';
 import CheckData from './CheckData';
+import Forwarderslist from './Forwarderslist';
+import { enquiryPayloadFromStored, hasMatchingCriteria } from './savedEnquiry';
 import styles from '../supplierEnquiries.module.css';
 
 function Cargo({ row }) {
@@ -36,7 +38,7 @@ function View({ row }) {
   </Link>;
 }
 
-export default function ShippingHistory({ uid, initialEnquiryId = null }) {
+export default function ShippingHistory({ uid, initialEnquiryId = null, matching = false }) {
   const [snapshot, setSnapshot] = useState(null);
   const [version, setVersion] = useState(0);
   const [feedback, setFeedback] = useState('');
@@ -71,6 +73,16 @@ export default function ShippingHistory({ uid, initialEnquiryId = null }) {
   const rows = current.rows;
   // URL IDs are resolved only against the same owner-scoped list. Never issue an unscoped detail read.
   const enquiry = initialEnquiryId ? rows.find(row => row.id === initialEnquiryId) : null;
+  if (enquiry && matching && hasMatchingCriteria(enquiry)) {
+    const payload = enquiryPayloadFromStored(enquiry);
+    return <div>
+      <Link className={styles.backLink} href={supplierEnquiryHref(enquiry.id)}>
+        <ArrowLeft size={17} aria-hidden="true" /> Back to enquiry
+      </Link>
+      <Forwarderslist key={enquiry.id} enquiryId={enquiry.id} selectedCountry={payload.destination}
+        transportation={payload.transportation} inquiery={payload} />
+    </div>;
+  }
   if (enquiry) return <CheckData key={enquiry.id} enquiry={enquiry} uid={uid} feedback={feedback}
     onSaved={() => { setFeedback('Enquiry updated.'); setVersion(n => n + 1); }} />;
 

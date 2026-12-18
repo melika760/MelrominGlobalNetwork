@@ -257,7 +257,9 @@ service cloud.firestore {
     match /ShippingData/{docId} {
       allow get, list: if isOwner(resource.data) && hasRole("Supplier");
       allow create: if isOwner(request.resource.data) && hasRole("Supplier") &&
-        request.resource.data.keys().hasOnly(shippingFields().concat(["userId"]));
+        request.resource.data.keys().hasOnly(shippingFields().concat(["userId"])) &&
+        nonblankSupplierText(request.resource.data.get("origin", null), 100) &&
+        nonblankSupplierText(request.resource.data.get("destination", null), 100);
       allow update: if isOwner(resource.data) && hasRole("Supplier") &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(shippingFields());
     }
