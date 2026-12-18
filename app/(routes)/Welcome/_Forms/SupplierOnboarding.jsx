@@ -148,7 +148,7 @@ export default function SupplierOnboarding({ onSave, saving, saveError }) {
     setAttempted(old => ({ ...old, [step]: true }));
     const invalid = Object.keys(errors)[0];
     if (invalid) {
-      requestAnimationFrame(() => focusField(invalid));
+      focusField(invalid);
       return;
     }
     if (step < steps.length - 1) {
