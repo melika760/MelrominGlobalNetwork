@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { collection, getDocs, query, where } from 'firebase/firestore';
+import { collection, doc, getDocsFromServer, query, setDoc, where } from 'firebase/firestore';
 import { auth, db } from '@/config/firebaseConfig';
 import AuthFrame from '../_components/AuthFrame';
 import { Field, Notice, Submit, validEmail } from '../_components/AuthFields';
@@ -20,15 +20,18 @@ export default function SignIn() {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [routeFailure, setRouteFailure] = useState('');
+  const [resumeAccount, setResumeAccount] = useState(null);
+  const [resuming, setResuming] = useState(false);
   const emailInvalid = touched.email && !validEmail(email);
   const passwordEmpty = touched.password && !password;
 
   useEffect(() => {
     let active = true;
+    setResumeAccount(null);
     if (!user) return;
     (async () => {
       try {
-        const docs = await getDocs(query(collection(db, 'users'), where('userId', '==', user.uid)));
+        const docs = await getDocsFromServer(query(collection(db, 'users'), where('userId', '==', user.uid)));
         if (!active) return;
         const roles = new Set(docs.docs.map(item => item.data().role));
         if (roles.size === 1 && roles.has('Supplier')) router.replace('/dashboard/profile');
@@ -36,7 +39,10 @@ export default function SignIn() {
           const canonical = docs.docs.find(record => record.id === user.uid);
           router.replace(canonical?.data().forwarderCompanySetup === 'pending' ? '/Welcome' : '/Forwarderdashboard/profile');
         }
-        else if (docs.empty) setRouteFailure('User data not found! Contact Melromin support to finish setting up your account.');
+        else if (docs.empty && user.email) {
+          setRouteFailure('This account doesn’t have a company setup yet.');
+          setResumeAccount(user.uid);
+        }
         else setRouteFailure('We couldn’t verify your account type. Contact Melromin support for help.');
       } catch {
         if (active) setRouteFailure('We couldn’t load your account profile. Refresh the page and try again.');
@@ -66,10 +72,28 @@ export default function SignIn() {
     }
   }
 
+  async function resumeForwarder() {
+    if (resuming || !user?.email || resumeAccount !== user.uid) return;
+    setResuming(true);
+    setProblem('');
+    const { uid, email } = user;
+    try {
+      // Rules allow this as a first create only, never as an overwrite.
+      // Pre-cutover sign-ins without a verified role are blocked by private rollout markers.
+      await setDoc(doc(db, 'users', uid), {userId:uid, role:'Forwarder', email, forwarderCompanySetup:'pending'});
+      if (auth.currentUser?.uid === uid) router.replace('/Welcome');
+    } catch {
+      setProblem('We couldn’t resume Forwarder setup. Contact Melromin support if you already registered or use a Supplier account.');
+    } finally {
+      setResuming(false);
+    }
+  }
+
   return <AuthFrame section="Account access" title="Welcome back." intro="Sign in to your Melromin freight workspace."
     footer={<>New to Melromin? <Link href="/sign-up">Create an account</Link></>}>
     <form className={styles.form} onSubmit={submit} noValidate>
       <Notice>{problem || routeFailure}</Notice>
+
       <Field id="email" label="Email address" type="email" autoComplete="username" inputMode="email" placeholder="you@company.com"
         required value={email} onChange={e => { setEmail(e.target.value); setProblem(''); }}
         onBlur={() => setTouched(v => ({...v, email:true}))} error={emailInvalid ? 'Enter a valid email address.' : ''} />
@@ -79,5 +103,9 @@ export default function SignIn() {
         labelAction={<Link href="/forgot-password">Forgot password?</Link>} />
       <Submit busy={busy || Boolean(user && !routeFailure)} busyText={user ? 'Opening your workspace…' : 'Signing in…'}>Login</Submit>
     </form>
+      {user && user.uid === resumeAccount && <button className={styles.submit} type="button"
+        onClick={resumeForwarder} disabled={resuming}>
+        {resuming ? 'Resuming…' : 'Resume Forwarder setup'}
+      </button>}
   </AuthFrame>;
 }
