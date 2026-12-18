@@ -113,3 +113,7 @@
   .detailGroup dt,.detailGroup dd {font-size:.72rem;}
   .notes {margin-top:.6rem;}
 }
+
+.cardWeight {display:flex;align-items:center;gap:.34rem;color:#385676;font-size:.73rem;margin:0 0 .36rem;line-height:1.35;overflow-wrap:anywhere;flex-wrap:wrap;}
+.cardWeight svg {color:#216d65;flex:none;}
+.cardWeight strong {font-weight:800;}

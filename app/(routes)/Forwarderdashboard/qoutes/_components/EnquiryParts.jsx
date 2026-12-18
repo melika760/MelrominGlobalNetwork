@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, CalendarDays, Inbox, Plane, Ship, TrainFront, Truck, Waypoints } from 'lucide-react';
+import { ArrowRight, CalendarDays, Inbox, Plane, Ship, TrainFront, Truck, Waypoints, Weight } from 'lucide-react';
 import { dateLabel, displayMode, label, millis } from '../../_components/overviewData';
 import { forwarderEnquiryHref } from '../../_components/workspaceRoutes';
 import styles from '../enquiries.module.css';
@@ -58,6 +58,7 @@ export function EnquiryRecords({ enquiries }) {
         <div className={styles.cardTop}><h2>{f.cargo}</h2><Mode value={enquiry.transportation} /></div>
         <p className={styles.route}><span className="sr-only">Route: </span><span>{f.origin}</span>
           <ArrowRight size={14} aria-label="to" /><span>{f.destination}</span></p>
+        {fieldText(enquiry.GrossWeight, '') && <p className={styles.cardWeight}><Weight size={14} aria-hidden="true" />Gross weight: <strong>{fieldText(enquiry.GrossWeight)}</strong></p>}
         <div className={styles.cardBottom}>
           <span className={styles.cardDate}><CalendarDays size={15} aria-hidden="true" />
             <span><small>Delivery date</small><strong>{f.date}</strong></span>
