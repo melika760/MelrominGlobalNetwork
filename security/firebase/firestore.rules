@@ -160,7 +160,8 @@ service cloud.firestore {
       allow get, list: if isOwner(resource.data);
       allow create: if signedIn() && uid == me() && isOwner(request.resource.data) &&
         !verifiedLegacyForwarderCompanyReader(uid) && validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email &&
-        (request.resource.data.keys().hasOnly(["userId", "role", "email"]) ||
+        ((request.resource.data.role == "Supplier" &&
+          request.resource.data.keys().hasOnly(["userId", "role", "email"])) ||
           (request.resource.data.keys().hasOnly(["userId", "role", "email", "forwarderCompanySetup"]) &&
            request.resource.data.role == "Forwarder" && request.resource.data.forwarderCompanySetup == "pending" &&
            !exists(/databases/$(database)/documents/forwarderOnboardingBlocked/$(uid))));
