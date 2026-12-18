@@ -203,10 +203,10 @@ export default function ForwarderOnboarding({ onAdd, loading, saveError }) {
         <form ref={form} onSubmit={submit} noValidate className={styles.form} aria-busy={loading}>
           <div className={styles.inputs}>
             {step === 0 && <>
-              {field('companyname','Company name',{autoComplete:'organization',placeholder:'e.g. Atlas Freight Ltd',required:true})}
+              {field('companyname','Company name',{autoComplete:'organization',maxLength:200,placeholder:'e.g. Atlas Freight Ltd',required:true})}
               <Country value={values.selectedCounty} onChange={value => update('selectedCounty',value)} />
-              {field('Phone','Company registration number',{placeholder:'e.g. 12345678',spellCheck:false,required:true})}
-              {field('Address','Company address',{multiline:true,rows:2,autoComplete:'street-address',placeholder:'Street address, city and postcode',required:true})}
+              {field('Phone','Company registration number',{placeholder:'e.g. 12345678',spellCheck:false,maxLength:120,required:true})}
+              {field('Address','Company address',{multiline:true,rows:2,autoComplete:'street-address',maxLength:1000,placeholder:'Street address, city and postcode',required:true})}
             </>}
             {step === 1 && <>
               <fieldset className={styles.group}>
@@ -216,8 +216,8 @@ export default function ForwarderOnboarding({ onAdd, loading, saveError }) {
                   {field('national','Phone number',{autoComplete:'tel-national',inputMode:'tel',type:'tel',placeholder:'7700 900123',required:true})}
                 </div>
               </fieldset>
-              {field('Ex','Years of experience',{inputMode:'numeric',placeholder:'e.g. 12',required:true})}
-              {field('des','Company description',{multiline:true,rows:3,placeholder:'Briefly describe your business and its specialisms.',required:true})}
+              {field('Ex','Years of experience',{inputMode:'numeric',maxLength:25,placeholder:'e.g. 12',required:true})}
+              {field('des','Company description',{multiline:true,rows:3,maxLength:3000,placeholder:'Briefly describe your business and its specialisms.',required:true})}
             </>}
             {step === 2 && <fieldset className={styles.group} aria-describedby={visibleError('transportation') ? 'freight-error' : 'freight-count'}>
               <legend className="sr-only">Offered freight services</legend>

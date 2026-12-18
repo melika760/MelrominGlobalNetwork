@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { collection, doc, writeBatch } from "firebase/firestore";
+import { doc, writeBatch } from "firebase/firestore";
 import { auth, db } from '@/config/firebaseConfig';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { useRouter } from 'next/navigation';
@@ -32,13 +32,14 @@ try {
     userId: user.uid,
   };
   const batch = writeBatch(db);
-  batch.set(doc(collection(db, "Forwarders")), profile);
+  batch.set(doc(db, "Forwarders", user.uid), profile);
   batch.set(doc(db, "ForwarderDirectory", user.uid), forwarderDirectoryEntry(profile, user.uid));
+  batch.update(doc(db, "users", user.uid), {forwarderCompanySetup:"complete"});
   await batch.commit();
   router.replace("/Forwarderdashboard");
 } catch (error) {
   setSaveError(error.code === 'permission-denied'
-    ? 'We couldn’t verify permission to save your profile. Sign in again and try again.'
+    ? 'We couldn’t complete this profile. If it’s already set up, request an update from the Melromin team.'
     : 'We couldn’t save your profile. Your entries are still here. Please try again.');
 } finally {
   setLoading(false);

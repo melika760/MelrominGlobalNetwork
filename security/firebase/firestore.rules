@@ -117,12 +117,69 @@ service cloud.firestore {
       return ["name", "Address", "country", "Phone", "Mobile", "transportationtype", "Experience", "description", "role"];
     }
 
+    // Admin-verified legacy company access is read-only and is not a global role grant.
+    function verifiedLegacyForwarderCompanyReader(uid) {
+      let path = /databases/$(database)/documents/forwarderOnboardingBlocked/$(uid);
+      return exists(path) && get(path).data.get("verifiedLegacyProfileOwner", false) == true;
+    }
+    function forwarderSetupPending(uid) {
+      let profile = get(/databases/$(database)/documents/users/$(uid)).data;
+      return profile.userId == uid && profile.role == "Forwarder" &&
+        profile.get("forwarderCompanySetup", "") == "pending" &&
+        !exists(/databases/$(database)/documents/forwarderOnboardingBlocked/$(uid));
+    }
+    function forwarderSetupConsumed(uid) {
+      let profile = getAfter(/databases/$(database)/documents/users/$(uid)).data;
+      return profile.userId == uid && profile.role == "Forwarder" &&
+        profile.get("forwarderCompanySetup", "") == "complete";
+    }
+    function validPrivateForwarderProfile(data, uid) {
+      let fields = forwarderProfileFields().concat(["userId"]);
+      return data.keys().hasOnly(fields) && data.keys().hasAll(fields) &&
+        data.userId == uid && data.role == "Forwarder" &&
+        boundedText(data.name, 200) && data.name.size() > 0 &&
+        boundedText(data.Phone, 120) && data.Phone.size() > 0 &&
+        boundedText(data.Address, 1000) && data.Address.size() > 0 &&
+        boundedText(data.Mobile, 30) && data.Mobile.size() > 0 &&
+        (data.country == null || boundedText(data.country, 100)) &&
+        boundedText(data.Experience, 25) && data.Experience.size() > 0 &&
+        boundedText(data.description, 3000) && data.description.size() > 10 &&
+        data.transportationtype is list && data.transportationtype.size() in [1, 2, 3, 4] &&
+        data.transportationtype.hasOnly(["Air Freight", "Sea Freight", "Rail Freight", "Overland Freight"]);
+    }
+    function matchesForwarderProjection(data, profile, uid) {
+      let fields = ["userId", "name", "country", "transportationtype", "Experience", "description"];
+      return data.keys().hasOnly(fields) && data.keys().hasAll(fields) &&
+        data.userId == uid && data.name == profile.name &&
+        data.country == (profile.country == null ? "" : profile.country) &&
+        data.transportationtype == profile.transportationtype &&
+        data.Experience == profile.Experience && data.description == profile.description;
+    }
+
     match /users/{uid} {
       allow get, list: if isOwner(resource.data);
       allow create: if signedIn() && uid == me() && isOwner(request.resource.data) &&
-        request.resource.data.keys().hasOnly(["userId", "role", "email"]) &&
-        validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email;
-      // Account role/identity changes are not a browser operation.
+        !verifiedLegacyForwarderCompanyReader(uid) && validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email &&
+        (request.resource.data.keys().hasOnly(["userId", "role", "email"]) ||
+          (request.resource.data.keys().hasOnly(["userId", "role", "email", "forwarderCompanySetup"]) &&
+           request.resource.data.role == "Forwarder" && request.resource.data.forwarderCompanySetup == "pending" &&
+           !exists(/databases/$(database)/documents/forwarderOnboardingBlocked/$(uid))));
+      // Owner may only consume a provisioned Forwarder setup alongside both first writes.
+      // No client may grant/reopen setup or change identity, roles, or email here.
+      allow update: if signedIn() && uid == me() && isOwner(resource.data) &&
+        forwarderSetupPending(uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["forwarderCompanySetup"]) &&
+        request.resource.data.forwarderCompanySetup == "complete" &&
+        !exists(/databases/$(database)/documents/Forwarders/$(uid)) &&
+        !exists(/databases/$(database)/documents/ForwarderDirectory/$(uid)) &&
+        existsAfter(/databases/$(database)/documents/Forwarders/$(uid)) &&
+        existsAfter(/databases/$(database)/documents/ForwarderDirectory/$(uid));
+    }
+
+    // Cutover guard for pre-existing company owners (including legacy non-canonical IDs).
+    // Provisioned by authorised maintenance only; never exposed to clients.
+    match /forwarderOnboardingBlocked/{uid} {
+      allow read, write: if false;
     }
 
     match /Suppliers/{docId} {
@@ -136,22 +193,23 @@ service cloud.firestore {
     }
 
     match /Forwarders/{docId} {
-      allow get, list: if isOwner(resource.data) && hasRole("Forwarder");
-      allow create: if isOwner(request.resource.data) && hasRole("Forwarder") &&
-        request.resource.data.keys().hasOnly(forwarderProfileFields().concat(["userId"])) &&
-        request.resource.data.role == "Forwarder";
-      allow update: if isOwner(resource.data) && hasRole("Forwarder") &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(forwarderProfileFields()) &&
-        request.resource.data.role == "Forwarder";
+      allow get, list: if isOwner(resource.data) &&
+        (verifiedLegacyForwarderCompanyReader(me()) || hasRole("Forwarder"));
+      allow create: if signedIn() && docId == me() && forwarderSetupPending(docId) &&
+        forwarderSetupConsumed(docId) && validPrivateForwarderProfile(request.resource.data, docId) &&
+        !exists(/databases/$(database)/documents/ForwarderDirectory/$(docId)) &&
+        matchesForwarderProjection(getAfter(/databases/$(database)/documents/ForwarderDirectory/$(docId)).data,
+          request.resource.data, docId);
+      // Completed company profiles (canonical or legacy IDs) cannot be changed or deleted by clients.
     }
 
     match /ForwarderDirectory/{uid} {
       allow get, list: if hasRole("Supplier") || (signedIn() && uid == me());
-      allow create, update: if hasRole("Forwarder") && uid == me() && isOwner(request.resource.data) &&
-        request.resource.data.keys().hasOnly(["userId", "name", "country", "transportationtype", "Experience", "description"]) &&
-        boundedText(request.resource.data.name, 200) && boundedText(request.resource.data.country, 100) &&
-        request.resource.data.transportationtype is list && request.resource.data.transportationtype.size() <= 20 &&
-        boundedText(request.resource.data.Experience, 25) && boundedText(request.resource.data.description, 3000);
+      allow create: if signedIn() && uid == me() && forwarderSetupPending(uid) &&
+        forwarderSetupConsumed(uid) && !exists(/databases/$(database)/documents/Forwarders/$(uid)) &&
+        matchesForwarderProjection(request.resource.data,
+          getAfter(/databases/$(database)/documents/Forwarders/$(uid)).data, uid);
+      // Directory mirrors are likewise immutable to clients after onboarding.
     }
 
     match /ShippingData/{docId} {
