@@ -1,0 +1,62 @@
+.page {
+  width:min(100%,1450px);margin:0 auto;padding:clamp(1rem,3vw,2.5rem) clamp(.9rem,3vw,2.65rem) 1.4rem;
+  color:#0b1e36;
+}
+.head {margin:0 0 1.05rem;}
+.eyebrow {display:flex;align-items:center;gap:.4rem;color:#185d56;font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.14em;}
+.eyebrow span {width:6px;height:6px;flex:none;border-radius:50%;background:#259182;}
+.head h1 {font-size:clamp(2.05rem,4.4vw,3.05rem);font-weight:800;letter-spacing:-.065em;line-height:1.06;margin:.24rem 0 .28rem;}
+.company {margin:0;color:#446079;font-size:.94rem;font-weight:720;overflow-wrap:anywhere;}
+.policy {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.75rem;margin-bottom:.95rem;
+  padding:1rem;background:#eaf3fb;border:1px solid #cadbec;border-radius:.86rem;color:#173750;}
+.lock,.cardHeading span {display:grid;place-items:center;flex:none;color:#185d59;background:#dcf1ee;border-radius:.63rem;width:2.65rem;height:2.65rem;}
+.policyCopy h2,.cardHeading h2,.status h2 {font-size:.98rem;font-weight:800;line-height:1.35;letter-spacing:-.025em;margin:0;}
+.policyCopy p,.status p {color:#415d78;font-size:.81rem;line-height:1.48;margin:.2rem 0 0;}
+.request,.retry {display:inline-flex;align-items:center;justify-content:center;gap:.44rem;min-height:44px;
+  color:#143fa8;font-size:.78rem;font-weight:800;line-height:1.3;padding:.5rem .67rem;background:#fff;
+  border:1px solid #b8ccec;border-radius:.57rem;text-align:center;}
+.request:hover,.retry:hover {background:#edf4ff;}
+.request:focus-visible,.retry:focus-visible {outline:2px solid #177e72;outline-offset:2px;}
+.request svg,.retry svg {flex:none;}
+.sections {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:.95rem;align-items:start;}
+.details,.aside,.card {min-width:0;}
+.aside {display:grid;gap:.95rem;}
+.card {overflow:hidden;background:#fff;border:1px solid #d7e3ef;border-radius:.85rem;box-shadow:0 4px 18px #142d4907;}
+.cardHeading {display:flex;align-items:center;gap:.55rem;padding:.8rem .88rem;border-bottom:1px solid #e0e9f3;}
+.cardHeading span {width:2.18rem;height:2.18rem;background:#eaf2ff;color:#214eac;border-radius:.55rem;}
+.card dl {margin:0;padding:0 .87rem;}
+.card dl>div {display:grid;grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:.45rem .7rem;align-items:baseline;padding:.71rem .08rem;border-bottom:1px solid #e8eff5;}
+.card dl>div:last-child {border-bottom:0;}
+.card dt,.card dd {font-size:.81rem;line-height:1.5;overflow-wrap:anywhere;}
+.card dt {color:#47627d;font-weight:690;}
+.card dd {color:#0b1e36;font-weight:780;margin:0;white-space:pre-wrap;}
+.card dd[data-empty=true],.notProvided {color:#536b83;font-weight:650;}
+.notProvided {margin:.8rem .9rem;font-size:.81rem;}
+.freightList {display:flex;flex-wrap:wrap;gap:.4rem;margin:0;padding:.77rem .88rem;list-style:none;}
+.freightList li {min-width:0;display:flex;align-items:center;gap:.32rem;min-height:37px;padding:.28rem .55rem;
+  border:1px solid #cbdeed;border-radius:.5rem;background:#f3f8fd;color:#1d4c72;font-size:.75rem;font-weight:800;overflow-wrap:anywhere;}
+.freightList svg {flex:none;color:#207065;}
+.status {border:1px solid #d7e3ef;border-radius:.85rem;padding:.95rem;background:#fff;color:#47627d;font-size:.84rem;}
+.status .retry {margin-top:.66rem;}
+@media(max-width:1050px) {
+  .policy {grid-template-columns:auto minmax(0,1fr);}
+  .request {grid-column:2;justify-self:start;}
+}
+@media(max-width:760px) {
+  .page {padding:.91rem .77rem 1rem;}
+  .head {margin-bottom:.78rem;}
+  .company {font-size:.86rem;}
+  .sections {grid-template-columns:minmax(0,1fr);gap:.72rem;}
+  .aside {gap:.72rem;}
+  .policy {padding:.75rem;gap:.46rem .55rem;margin-bottom:.72rem;}
+  .lock {width:2.3rem;height:2.3rem;}
+  .policyCopy p {font-size:.77rem;}
+  .cardHeading {padding:.63rem .7rem;}
+  .card dl {padding:0 .7rem;}
+  .card dl>div {padding:.61rem .02rem;}
+  .freightList {padding:.66rem .7rem;}
+}
+@media(max-width:350px) {
+  .request {grid-column:1/-1;justify-self:stretch;}
+  .policyCopy p {font-size:.75rem;}
+}

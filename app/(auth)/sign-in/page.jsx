@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { collection, doc, getDocsFromServer, query, setDoc, where } from 'firebase/firestore';
+import { collection, doc, getDocsFromServer, limit, query, setDoc, where } from 'firebase/firestore';
 import { auth, db } from '@/config/firebaseConfig';
 import AuthFrame from '../_components/AuthFrame';
 import { Field, Notice, Submit, validEmail } from '../_components/AuthFields';
@@ -37,7 +37,15 @@ export default function SignIn() {
         const roles = new Set(docs.docs.map(item => item.data().role));
         if (roles.size === 1 && roles.has('Supplier')) {
           const canonical = docs.docs.find(record => record.id === user.uid);
-          router.replace(canonical?.data().supplierCompanySetup === 'pending' ? '/Welcome' : '/dashboard/profile');
+          if (docs.size === 1 && canonical?.data().supplierCompanySetup === 'pending') {
+            // An older company can have a random document ID even when the
+            // account role is canonical. Its saved profile outranks setup.
+            const company = await getDocsFromServer(query(collection(db, 'Suppliers'), where('userId', '==', user.uid), limit(1)));
+            if (!active || auth.currentUser?.uid !== user.uid) return;
+            router.replace(company.empty ? '/Welcome' : '/dashboard/profile');
+          } else {
+            router.replace('/dashboard/profile');
+          }
         }
         else if (roles.size === 1 && roles.has('Forwarder')) {
           const canonical = docs.docs.find(record => record.id === user.uid);

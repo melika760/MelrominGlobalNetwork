@@ -122,13 +122,16 @@ async function run() {
   const oldCompanyId = 'legacy-profile-' + stamp;
   const oldCompany = { ...company(old.uid), name: 'Existing Example Ltd', country: null };
   await seed('Suppliers', oldCompanyId, oldCompany);
-  await seed('supplierOnboardingBlocked', old.uid, { blocked: true });
+  // Established canonical Suppliers must keep reading even before any
+  // cutover marker is provisioned or when the company has a random old ID.
   const oldOwnerRead = await getDocsFromServer(query(collection(old.db, 'Suppliers'), where('userId', '==', old.uid)));
   assert.deepEqual(oldOwnerRead.docs.map((record) => [record.id, record.data()]), [[oldCompanyId, oldCompany]]);
   await deny(updateDoc(row(old, 'Suppliers', oldCompanyId), { name: 'Not allowed' }));
   await deny(deleteDoc(row(old, 'Suppliers', oldCompanyId)));
   await deny(complete(old));
   await deny(getDocFromServer(row(other, 'Suppliers', oldCompanyId)));
+  await seed('supplierOnboardingBlocked', old.uid, { blocked: true });
+  assert.deepEqual((await getDocFromServer(row(old, 'Suppliers', oldCompanyId))).data(), oldCompany);
   await deny(getDocFromServer(row(old, 'supplierOnboardingBlocked')));
   await deny(deleteDoc(row(old, 'supplierOnboardingBlocked')));
 
@@ -140,6 +143,35 @@ async function run() {
   await deny(setDoc(row(other, 'supplierOnboardingBlocked'), { blocked: true }));
   await seed('supplierOnboardingBlocked', other.uid, { blocked: true });
   await deny(complete(other)); // Admin block wins over an existing pending marker.
+
+  const staleCanonical = await account('legacy-canonical-with-stale-pending', 'Supplier');
+  const canonicalOldProfile = { ...company(staleCanonical.uid), name: 'Established canonical record' };
+  delete canonicalOldProfile.country;
+  await seed('Suppliers', staleCanonical.uid, canonicalOldProfile);
+  assert.deepEqual((await getDocFromServer(row(staleCanonical, 'Suppliers'))).data(), canonicalOldProfile);
+  await deny(complete(staleCanonical));
+  await deny(updateDoc(row(staleCanonical, 'users'), { supplierCompanySetup: 'complete' }));
+
+  const staleLegacy = await account('legacy-random-with-stale-pending', 'Supplier');
+  const staleRandomId = 'legacy-stale-profile-' + stamp;
+  await seed('Suppliers', staleRandomId, { ...company(staleLegacy.uid), country: null });
+  await seed('supplierOnboardingBlocked', staleLegacy.uid, { blocked: true });
+  assert.ok((await getDocFromServer(row(staleLegacy, 'Suppliers', staleRandomId))).exists());
+  await deny(complete(staleLegacy));
+  await deny(updateDoc(row(staleLegacy, 'users'), { supplierCompanySetup: 'complete' }));
+
+  const malformed = await account('malformed-role');
+  const missingCanonical = 'old-owned-role-' + stamp;
+  await seed('users', missingCanonical, { userId: malformed.uid, email: malformed.email, role: 'Supplier' });
+  await seed('Suppliers', malformed.uid, company(malformed.uid));
+  await seed('supplierOnboardingBlocked', malformed.uid, { blocked: true });
+  await deny(getDocFromServer(row(malformed, 'Suppliers')));
+  await deny(complete(malformed));
+  // A bad existing marker value isn't permission to onboard.
+  const invalidSetup = await account('invalid-marker');
+  await seed('users', invalidSetup.uid, { ...roleData(invalidSetup), supplierCompanySetup: 'stale' });
+  await deny(complete(invalidSetup));
+  await deny(updateDoc(row(invalidSetup, 'users'), { supplierCompanySetup: 'pending' }));
 
   const reviewed = await account('verified-incomplete');
   const reviewedRole = roleData(reviewed);
@@ -195,7 +227,7 @@ async function run() {
   assert.equal((await getDocFromServer(row(old, 'ForwarderDirectory', 'example-' + stamp))).data().name, 'Staging Forwarder');
   await deny(getDocFromServer(row(anonymous, 'ForwarderDirectory', 'example-' + stamp)));
 
-  console.log('PASS Supplier profile policy: first atomic setup, immutable canonical/legacy profiles, owner-scoped reads, private preflight guards, mandatory country, optional registration, and unrestricted mode selection within existing Supplier shipment permissions.');
+  console.log('PASS Supplier profile policy: first atomic setup, immutable canonical/legacy profiles, owner-scoped reads, private preflight guards, legacy owners without markers, stale/invalid eligibility, mandatory country, optional registration, and unrestricted mode selection within existing Supplier shipment permissions.');
 }
 
 run().catch((error) => { console.error(error); process.exitCode = 1; }).finally(
