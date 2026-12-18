@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const req=require;
 const {initializeApp,deleteApp}=req('firebase/app');
 const {getAuth,connectAuthEmulator,createUserWithEmailAndPassword}=req('firebase/auth');
-const {getFirestore,connectFirestoreEmulator,doc,setDoc,updateDoc,deleteDoc,getDoc,writeBatch,terminate}=req('firebase/firestore');
+const {getFirestore,connectFirestoreEmulator,doc,setDoc,updateDoc,deleteDoc,getDoc,collection,query,where,getDocsFromServer,writeBatch,terminate}=req('firebase/firestore');
 if (process.env.MELROMIN_LOCAL_RULES_QA !== '1') throw new Error('Run only against the loopback demo-melromin emulators.');
 const apps=[];
 const d=(a,c,id=a.uid)=>doc(a.db,c,id);
@@ -81,5 +81,36 @@ async function adminSeed(coll,id,data){
   await deny(compose(reviewed));
   await adminSeed('users',reviewed.uid,{userId:reviewed.uid,email:reviewed.email,role:'Forwarder',forwarderCompanySetup:'pending'});
   await compose(reviewed);
+  // Model all five authenticated legacy owners and exactly one directory row.
+  const roster=[];
+  for (let index=0;index<5;index++) {
+    const oldRole=index>=3;
+    const owner=await make('existing-profile-'+index,oldRole?null:'Forwarder');
+    if(oldRole) await adminSeed('users','old-role-'+index,{userId:owner.uid,role:'Forwarder',email:owner.email});
+    const profile={...company(owner.uid),name:'Legacy Example '+index};
+    const id='existing-company-'+index;
+    await adminSeed('Forwarders',id,profile);
+    if(index===0) await adminSeed('ForwarderDirectory',owner.uid,mirror(profile));
+    if(oldRole) await deny(getDoc(d(owner,'Forwarders',id)));
+    await adminSeed('forwarderOnboardingBlocked',owner.uid,{blocked:true,...(oldRole?{verifiedLegacyProfileOwner:true}:{})});
+    if(oldRole) {
+      await deny(setDoc(d(owner,'users'),{userId:owner.uid,email:owner.email,role:'Forwarder',forwarderCompanySetup:'pending'}));
+      await deny(setDoc(d(owner,'users'),{userId:owner.uid,email:owner.email,role:'Supplier'}));
+    }
+    const rows=await getDocsFromServer(query(collection(owner.db,'Forwarders'),where('userId','==',owner.uid)));
+    assert.equal(rows.size,1);
+    assert.equal(rows.docs[0].id,id);
+    assert.deepEqual(rows.docs[0].data(),profile);
+    assert.equal((await getDoc(d(owner,'ForwarderDirectory'))).exists(),index===0);
+    await deny(updateDoc(d(owner,'Forwarders',id),{name:'Not permitted'}));
+    await deny(deleteDoc(d(owner,'Forwarders',id)));
+    await deny(compose(owner));
+    assert.deepEqual((await getDoc(d(owner,'Forwarders',id))).data(),profile);
+    roster.push({owner,id});
+  }
+  await deny(getDoc(d(roster[4].owner,'Forwarders',roster[0].id)));
+  await deny(updateDoc(d(roster[0].owner,'forwarderOnboardingBlocked'),{verifiedLegacyProfileOwner:true}));
+  await deny(setDoc(d(anon,'ForwarderDirectory','unmatched-legacy-role'),{name:'Not permitted'}));
+  console.log('PASS legacy matrix: 5 original profiles accessible only to their owners, 2 older role IDs, 1 directory entry; edits, deletion and repeated setup denied');
   console.log('PASS Firestore staging: atomic first setup, exact projection, eight immutable fields, no reopening/duplicate/delete, role/owner/anonymous controls, legacy/orphan protection, reviewed incomplete accounts and unchanged Supplier edits');
 }finally{await Promise.all(apps.map(async({db,app})=>{await terminate(db);await deleteApp(app);}));}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -48,7 +48,7 @@ export default function ForwardersProfile() {
     {company && <>
       <section className="mb-5 rounded-xl border border-[#cbdaec] bg-[#eaf3fb] p-4" aria-label="Company information policy">
         <h2 className="flex items-center gap-2 font-extrabold text-[#173750]"><LockKeyhole size={18} aria-hidden="true" />Company information is read-only</h2>
-        <p className="mb-2 mt-2 max-w-xl text-sm text-[#415c78]">Changes must be reviewed and approved by the Melromin team.</p>
+        <p className="mb-2 mt-2 max-w-xl text-sm text-[#415c78]">Email the Melromin team to request a change. Only authorised administrators can approve and update company details.</p>
         <a href={companyUpdateHref} className="inline-flex min-h-11 items-center gap-2 rounded-md font-bold text-[#1743b6] underline underline-offset-4">
           <Mail size={18} aria-hidden="true" />{companyUpdateLabel}
         </a>

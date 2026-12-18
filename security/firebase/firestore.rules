@@ -117,6 +117,11 @@ service cloud.firestore {
       return ["name", "Address", "country", "Phone", "Mobile", "transportationtype", "Experience", "description", "role"];
     }
 
+    // Admin-verified legacy company access is read-only and is not a global role grant.
+    function verifiedLegacyForwarderCompanyReader(uid) {
+      let path = /databases/$(database)/documents/forwarderOnboardingBlocked/$(uid);
+      return exists(path) && get(path).data.get("verifiedLegacyProfileOwner", false) == true;
+    }
     function forwarderSetupPending(uid) {
       let profile = get(/databases/$(database)/documents/users/$(uid)).data;
       return profile.userId == uid && profile.role == "Forwarder" &&
@@ -154,7 +159,7 @@ service cloud.firestore {
     match /users/{uid} {
       allow get, list: if isOwner(resource.data);
       allow create: if signedIn() && uid == me() && isOwner(request.resource.data) &&
-        validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email &&
+        !verifiedLegacyForwarderCompanyReader(uid) && validRole(request.resource.data.role) && request.resource.data.email == request.auth.token.email &&
         (request.resource.data.keys().hasOnly(["userId", "role", "email"]) ||
           (request.resource.data.keys().hasOnly(["userId", "role", "email", "forwarderCompanySetup"]) &&
            request.resource.data.role == "Forwarder" && request.resource.data.forwarderCompanySetup == "pending" &&
@@ -188,7 +193,8 @@ service cloud.firestore {
     }
 
     match /Forwarders/{docId} {
-      allow get, list: if isOwner(resource.data) && hasRole("Forwarder");
+      allow get, list: if isOwner(resource.data) &&
+        (verifiedLegacyForwarderCompanyReader(me()) || hasRole("Forwarder"));
       allow create: if signedIn() && docId == me() && forwarderSetupPending(docId) &&
         forwarderSetupConsumed(docId) && validPrivateForwarderProfile(request.resource.data, docId) &&
         !exists(/databases/$(database)/documents/ForwarderDirectory/$(docId)) &&
