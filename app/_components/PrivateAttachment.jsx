@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { downloadPrivateFile, validPrivateFile } from '@/app/_utils/private-files';
 
-export default function PrivateAttachment({ path, scope, room, viewerId, alt, className }) {
+export default function PrivateAttachment({ path, scope, room, viewerId, alt, className, downloadLabel, downloadClassName }) {
   const allowedPath = validPrivateFile(path, scope, room);
   const key = allowedPath && viewerId ? viewerId + ':' + path : null;
   const [result, setResult] = useState(null);
@@ -15,7 +15,7 @@ export default function PrivateAttachment({ path, scope, room, viewerId, alt, cl
     downloadPrivateFile(path, scope, room).then(file => {
       if (!active) return;
       objectURL = URL.createObjectURL(file);
-      setResult({ key, url: objectURL });
+      setResult({ key, url: objectURL, suffix: file.type.split('/')[1] });
     }).catch(() => {
       if (active) setResult({ key, url: null });
     });
@@ -30,7 +30,10 @@ export default function PrivateAttachment({ path, scope, room, viewerId, alt, cl
   if (!viewerId) return null;
   if (result?.key !== key) return <p role="status">Loading attachment…</p>;
   if (!result.url) return <p>Attachment unavailable for this account.</p>;
-  // next/image cannot perform an authenticated Firebase request; the Blob is local.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={result.url} alt={alt} className={className} />;
+  return <>
+    {downloadLabel && <a href={result.url} className={downloadClassName} download={'freight-contract.'+result.suffix}>{downloadLabel}</a>}
+    {/* next/image cannot perform an authenticated Firebase request; the Blob is local. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img src={result.url} alt={alt} className={className} />
+  </>;
 }

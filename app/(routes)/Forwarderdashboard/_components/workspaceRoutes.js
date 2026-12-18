@@ -23,3 +23,4 @@ export const accountLinks = [
 ];
 
 export const forwarderEnquiryHref = id => forwarderRoutes.enquiries + '?enquiryId=' + encodeURIComponent(id);
+export const forwarderContractHref = id => forwarderRoutes.contracts + '?contractId=' + encodeURIComponent(id);

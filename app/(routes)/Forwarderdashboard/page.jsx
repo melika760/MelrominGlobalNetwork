@@ -8,7 +8,7 @@ import { auth } from '@/config/firebaseConfig';
 import { ActionLink, Empty, Metric, Panel } from '@/app/_components/workspace/OverviewParts';
 import styles from '@/app/_components/workspace/overview.module.css';
 import { readOverviewSource, shapeOverview, dateLabel } from './_components/overviewData';
-import { forwarderRoutes as routes, forwarderEnquiryHref } from './_components/workspaceRoutes';
+import { forwarderRoutes as routes, forwarderContractHref, forwarderEnquiryHref } from './_components/workspaceRoutes';
 
 const keys = ['enquiries','contracts','chats','profile'];
 const catalog = [
@@ -103,7 +103,7 @@ export default function ForwarderOverview() {
         {!!summary.activity.length && <ul className={styles.activity}>
           {summary.activity.map(item => {
             const Icon = item.kind === 'chat' ? MessageSquare : FileCheck2;
-            return <li key={item.key}><Link href={item.kind === 'chat' ? chatLink(item.id) : routes.contracts}>
+            return <li key={item.key}><Link href={item.kind === 'chat' ? chatLink(item.id) : forwarderContractHref(item.id)}>
               <span className={styles.activityIcon} data-kind={item.kind}><Icon size={17} aria-hidden="true" /></span>
               <span className={styles.activityCopy}><strong>{item.title}</strong><small>{item.detail} <span aria-hidden="true">·</span> <time dateTime={new Date(item.time).toISOString()}>{dateLabel(item.time)}</time></small></span>
               <ArrowRight size={15} aria-hidden="true" />

@@ -1,11 +1,7 @@
-import Contracts from "@/app/_components/Contracts"
+import { Suspense } from 'react';
+import ForwarderContracts from './_components/ForwarderContracts';
+import styles from './contracts.module.css';
 
-
-const Contract = () => {
-
-  return (
-   <Contracts path={"/Forwarderdashboard"}/>
-  )
+export default function ContractsPage() {
+  return <Suspense fallback={<div className={styles.page}><p role="status">Loading contracts…</p></div>}><ForwarderContracts /></Suspense>;
 }
-
-export default Contract
