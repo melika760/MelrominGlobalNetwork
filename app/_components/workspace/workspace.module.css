@@ -99,3 +99,9 @@
 @media(max-width:350px) {
   .bottomNav :is(a,button) {font-size:.61rem;}
 }
+
+/* Conversation-only mobile chrome; the shared navigation returns with the list. */
+@media(max-width:760px) {
+  .shell:has([data-forwarder-chat-active=true]) :is(.topbar,.bottomNav) {display:none;}
+  .shell:has([data-forwarder-chat-active=true]) .main {padding-bottom:0;}
+}

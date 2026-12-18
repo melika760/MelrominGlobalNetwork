@@ -50,7 +50,7 @@ function Rooms({rooms, selectedId, loading, failed, retry}) {
   </aside>;
 }
 
-function Shipment({room,uid}) {
+function Shipment({room,uid,beforeToggle}) {
   const [result,setResult]=useState(null);
   const quoteId=room.quoteId;
   useEffect(()=>{
@@ -61,7 +61,7 @@ function Shipment({room,uid}) {
   const quote=result?.quoteId===quoteId?result?.quote:null;
   if (!quote) return null;
   return <details className={styles.shipment}>
-    <summary aria-label="Freight enquiry details"><PackageOpen size={18} aria-hidden="true" /><strong>Freight enquiry</strong>
+    <summary aria-label="Freight enquiry details" onClick={beforeToggle}><PackageOpen size={18} aria-hidden="true" /><strong>Freight enquiry</strong>
       <span>{label(quote.selectedCounty,'Origin not specified')} <ArrowRight size={14} aria-hidden="true" /> {label(quote.destination,'Destination not specified')}</span>
       <ChevronRight className={styles.detailsChevron} size={16} aria-hidden="true" /></summary>
     <div className={styles.shipmentBody}>
@@ -85,7 +85,15 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
   const sendingRef=useRef(false);
   const isMounted=useRef(true);
   const scroll=useRef(null);
+  const threadContent=useRef(null);
   const follow=useRef(true);
+  const scrollIntent=useRef(0);
+  const markScrollIntent=()=>{scrollIntent.current=performance.now()+1500;};
+  const rememberScrollPosition=()=>{
+    const view=scroll.current;
+    scrollIntent.current=0;
+    if (view) follow.current=view.scrollHeight-view.scrollTop-view.clientHeight<48;
+  };
   const roomId=room.id;
   useEffect(()=>{
     isMounted.current=true;
@@ -101,7 +109,22 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
   const current=history?.revision===revision?history:null;
   const messages=current?.messages;
   useLayoutEffect(()=>{
-    if(scroll.current&&follow.current) scroll.current.scrollTop=scroll.current.scrollHeight;
+    const scroller=scroll.current;
+    const content=threadContent.current;
+    if (!scroller || !content) return;
+    function pinLatest() {
+      if (follow.current) scroller.scrollTop=scroller.scrollHeight;
+    }
+    pinLatest();
+    // Both panel resizing (keyboard or shipment disclosure) and late image
+    // layout can move the bottom. Only follow if the reader is already there.
+    const observer=new ResizeObserver(pinLatest);
+    observer.observe(scroller);
+    observer.observe(content);
+    return ()=>observer.disconnect();
+  },[roomId]);
+  useLayoutEffect(()=>{
+    if (scroll.current && follow.current) scroll.current.scrollTop=scroll.current.scrollHeight;
   },[messages]);
 
   async function send() {
@@ -127,10 +150,25 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
       <span className={styles.avatar} aria-hidden="true">{initials(topic(room))}</span>
       <div><h2 id="thread-title">{topic(room)}</h2><p>Supplier conversation</p></div>
     </header>
-    <Shipment room={room} uid={uid} />
-    <div className={styles.history} ref={scroll} onScroll={e=>{
-      const v=e.currentTarget;follow.current=v.scrollHeight-v.scrollTop-v.clientHeight<95;
-    }}>
+    <Shipment room={room} uid={uid} beforeToggle={rememberScrollPosition} />
+    <div className={styles.history} ref={scroll} data-message-history tabIndex={0} aria-label="Conversation history"
+      onWheel={markScrollIntent} onTouchMove={markScrollIntent} onPointerDown={markScrollIntent}
+      onBlur={()=>{scrollIntent.current=0;}}
+      onKeyDown={e=>{
+        if (e.key==='End' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          e.preventDefault();
+          follow.current=true;scrollIntent.current=0;
+          e.currentTarget.scrollTop=e.currentTarget.scrollHeight;
+        }
+        else if (['ArrowUp','ArrowDown','PageUp','PageDown','Home',' '].includes(e.key)) markScrollIntent();
+      }}
+      onLoadCapture={e=>{if(e.target.tagName==='IMG' && follow.current && scroll.current) scroll.current.scrollTop=scroll.current.scrollHeight;}}
+      onScroll={e=>{
+        const v=e.currentTarget;
+        if (v.scrollHeight-v.scrollTop-v.clientHeight<45) follow.current=true;
+        else if (performance.now()<scrollIntent.current) follow.current=false;
+      }}>
+      <div ref={threadContent}>
       {!current?<p className={styles.state} role="status">Loading messages…</p>
         :current.failed?<Prompt icon={MessageSquare} title="Couldn’t load messages" retry={()=>retry(x=>x+1)}>Your conversation is still here. Try again to reload it.</Prompt>
         :messages.length===0?<Prompt icon={MessageSquare} title="No messages yet">Send a message about this freight enquiry to start the conversation.</Prompt>
@@ -151,9 +189,10 @@ function ChatPane({room,uid,onComposerFocus,onComposerBlur}) {
             </article>
           </li>;
         })}</ol>}
+      </div>
     </div>
     <MessageComposer room={room} uid={uid} text={text} setText={setText} image={image} setImage={setImage} issue={issue}
-      sending={sending} onSend={send} onFocus={onComposerFocus} onBlur={onComposerBlur}/>
+      sending={sending} onSend={send} onFocus={()=>{rememberScrollPosition();onComposerFocus();}} onBlur={onComposerBlur}/>
   </section>;
 }
 
@@ -195,7 +234,7 @@ export default function ForwarderMessages() {
     };
   },[focused,id]);
 
-  return <div className={styles.page} data-open={open} data-keyboard={narrowKeyboard}
+  return <div className={styles.page} data-open={open} data-forwarder-chat-active={Boolean(selected)} data-keyboard={narrowKeyboard}
     style={narrowKeyboard?{'--chat-visible-height':keyboard.height+'px','--chat-visible-top':keyboard.top+'px'}:undefined}>
     <header className={styles.pageHead}><p><span/>Freight operations</p><h1>Messages</h1></header>
     <div className={styles.split}>

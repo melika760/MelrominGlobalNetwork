@@ -65,7 +65,7 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
     <a className={styles.skip} href="#workspace-content">Skip to workspace content</a>
     <aside className={styles.sidebar} aria-label={label + ' workspace'}>
       <Link className={styles.brand} href={mainLink} aria-label="Melromin workspace overview">
-        <Image src="/melromin-footer-white.png" width={1352} height={512} alt="Melromin Global Network" priority />
+        <Image src="/melromin-footer-white.png" width={1352} height={512} alt="Melromin Global Network" loading="eager" unoptimized />
       </Link>
       <button type="button" onClick={() => {setCollapsed(value => !value);setHint(null);}} className={styles.collapse}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-controls="workspace-links" aria-expanded={!collapsed}>
@@ -95,7 +95,7 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
         </div>
         <Link className={styles.topProfile} href={accountLinks[0].href} aria-label="Company profile"><span className={styles.avatar} aria-hidden="true">{initials}</span></Link>
         <Link className={styles.mobileLogo} href={mainLink} aria-label="Melromin workspace overview">
-          <Image src="/melromin-footer-white.png" width={1352} height={512} alt="Melromin Global Network" priority />
+          <Image src="/melromin-footer-white.png" width={1352} height={512} alt="Melromin Global Network" loading="eager" unoptimized />
         </Link>
         <span className={styles.mobileRole}>{label}</span>
       </header>

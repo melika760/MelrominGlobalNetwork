@@ -15,6 +15,7 @@ const types = 'image/jpeg,image/png,image/webp,image/gif';
 
 function AttachmentDialog({ dialog, title, contract, onComplete, uid, room, onCreated }) {
   const [file,setFile]=useState(null);
+  const fileInput=useRef(null);
   const [preview,setPreview]=useState('');
   const [amount,setAmount]=useState('');
   const [date,setDate]=useState('');
@@ -27,6 +28,7 @@ function AttachmentDialog({ dialog, title, contract, onComplete, uid, room, onCr
   },[preview]);
   function reset() {
     setFile(null);setPreview('');setIssue('');setProgress(0);
+    if (fileInput.current) fileInput.current.value='';
     if (contract) {setAmount('');setDate('');}
   }
   async function upload(event) {
@@ -69,7 +71,7 @@ function AttachmentDialog({ dialog, title, contract, onComplete, uid, room, onCr
         <label>Agreed delivery date<input type="date" value={date} onChange={e=>setDate(e.target.value)} required /></label>
       </div>}
       <label>{contract?'Official contract image':'Image file'}
-        <input type="file" accept={types} required onChange={e=>{
+        <input ref={fileInput} type="file" accept={types} required onChange={e=>{
           const selected=e.target.files?.[0] || null;
           if(selected&&(!types.split(',').includes(selected.type)||selected.size<=0||selected.size>(contract?12:8)*1024*1024)) {
             e.target.value='';
@@ -107,17 +109,21 @@ export default function MessageComposer({room,uid,text,setText,image,setImage,se
   },[id,uid]);
 
   return <div className={styles.composer}>
-    {image && <div className={styles.attached}><ImagePlus size={16} aria-hidden="true" />Image attached
-      <button type="button" onClick={()=>setImage(null)} aria-label="Remove draft attachment" disabled={sending}><X size={16} aria-hidden="true" /></button></div>}
+    <div className={styles.composerActions}>
+      {image && <div className={styles.attached}><ImagePlus size={16} aria-hidden="true" />Image attached
+        <button type="button" onClick={()=>setImage(null)} aria-label="Remove draft attachment" disabled={sending}><X size={16} aria-hidden="true" /></button></div>}
+      {contract==='submitted' ? <Link className={styles.contractAction} href={forwarderRoutes.contracts}>
+        <FileCheck2 size={16} aria-hidden="true" />View contracts
+      </Link> : <button type="button" className={styles.contractAction} disabled={contract==='loading'||sending}
+        onClick={()=>{setEmoji(false);contractDialog.current?.showModal();}}>
+        <FileCheck2 size={16} aria-hidden="true" />Submit contract
+      </button>}
+    </div>
     {issue && <p className={styles.formError} role="alert">{issue}</p>}
     <form className={styles.composerRow} onSubmit={event=>{event.preventDefault();onSend();}}>
       <div className={styles.tools}>
         <button type="button" className={styles.icon} aria-label="Attach image" title="Attach image" disabled={sending}
           onClick={()=>{setEmoji(false);imageDialog.current?.showModal();}}><Paperclip size={19} aria-hidden="true" /></button>
-        {contract==='submitted' ? <Link className={styles.icon} aria-label="Contract submitted; open Contracts" title="Open Contracts" href={forwarderRoutes.contracts}>
-          <FileCheck2 size={19} aria-hidden="true" /></Link> : <button type="button" className={styles.icon} aria-label="Create contract"
-          title="Create contract" disabled={contract==='loading' || sending}
-          onClick={()=>{setEmoji(false);contractDialog.current?.showModal();}}><FileCheck2 size={19} aria-hidden="true" /></button>}
         <button type="button" className={styles.icon} aria-label="Choose emoji" title="Choose emoji" aria-expanded={emoji}
           onClick={()=>setEmoji(value=>!value)} disabled={sending}><Smile size={19} aria-hidden="true" /></button>
       </div>
