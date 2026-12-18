@@ -54,7 +54,10 @@ export default function SignUp() {
         setPendingProfile(account);
       }
       if (auth.currentUser?.uid !== account.uid) throw new Error('Registration session changed.');
-      await setDoc(doc(db, 'users', account.uid), { role: account.role, email: account.email, userId: account.uid });
+      await setDoc(doc(db, 'users', account.uid), {
+        role: account.role, email: account.email, userId: account.uid,
+        ...(account.role === 'Forwarder' ? {forwarderCompanySetup:'pending'} : {}),
+      });
       setrole(account.role);
       router.replace('/Welcome');
     } catch (error) {
