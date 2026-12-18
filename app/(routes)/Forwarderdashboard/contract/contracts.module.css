@@ -1,5 +1,5 @@
 .page {container-type:inline-size;width:min(100%,1440px);margin:auto;padding:clamp(1.15rem,3.2vw,2.9rem) clamp(1rem,3.4vw,3.05rem) 2.5rem;}
-.page :is(a,button):focus-visible,.submitDialog :is(button,input):focus-visible {outline:2px solid var(--workspace-blue);outline-offset:3px;}
+.page :is(a,button):focus-visible,.submitDialog :is(button,input,select):focus-visible {outline:2px solid var(--workspace-blue);outline-offset:3px;}
 .header,.detailHeader {display:flex;justify-content:space-between;align-items:flex-end;gap:.8rem;margin-bottom:1.5rem;}
 .kicker {display:flex;align-items:center;gap:.4rem;color:var(--workspace-teal);font-size:.67rem;font-weight:850;text-transform:uppercase;letter-spacing:.15em;}
 .kicker i,.status i {width:6px;height:6px;background:currentColor;border-radius:50%;flex:none;}
@@ -74,7 +74,7 @@
 .shipmentStrip strong {font-size:.88rem;font-weight:850;}
 .inputs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.72rem;}
 .inputs label,.upload label {font-size:.79rem;font-weight:850;}
-.inputs input {width:100%;min-width:0;min-height:44px;padding:.48rem .53rem;border:1px solid #c2d5e9;border-radius:.52rem;background:#fff;display:block;margin-top:.29rem;color:var(--workspace-ink);font-size:1rem;}
+.inputs :is(input,select) {width:100%;min-width:0;min-height:44px;padding:.48rem .53rem;border:1px solid #c2d5e9;border-radius:.52rem;background:#fff;display:block;margin-top:.29rem;color:var(--workspace-ink);font-size:1rem;}
 .upload {display:flex;gap:.63rem;align-items:flex-start;padding:.71rem;border:1px dashed #a5c2dc;background:#f8fbfe;border-radius:.66rem;}
 .upload svg {color:#28766d;flex:none;}
 .upload div {min-width:0;}
@@ -115,3 +115,6 @@
   .submitFoot p {max-width:none;}
 }
 @media(prefers-reduced-motion:no-preference) {.submitDialog[open] {animation:reveal-contract .19s ease-out;} @keyframes reveal-contract {from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:translateY(0);}}}
+
+.dateInput {grid-column:1/-1;}
+.dateInput span {display:block;color:var(--workspace-muted);font-size:.7rem;font-weight:650;margin-top:.28rem;}

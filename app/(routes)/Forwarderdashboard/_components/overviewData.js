@@ -21,8 +21,7 @@ export function millis(value) {
   return Number.isFinite(time) ? time : null;
 }
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', {day:'numeric',month:'short',year:'numeric',timeZone:'UTC'});
-export const dateLabel = time => time === null ? 'Not specified' : dateFormat.format(time);
+export { dateLabel } from './workspaceDates';
 
 const modeMap = {
   air:'Air', 'air freight':'Air', rail:'Rail', 'rail freight':'Rail', sea:'Sea', 'sea freight':'Sea',
