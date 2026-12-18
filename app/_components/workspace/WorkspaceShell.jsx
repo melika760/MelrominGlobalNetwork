@@ -55,10 +55,11 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
 
   const desktopLink = ({key, href, icon:Icon, name, ...item}) => {
     const active = isActive(pathname, {href,...item});
-    return <Link key={key} href={href} aria-label={name} aria-current={active ? 'page' : undefined}
+    const Destination = href.startsWith('mailto:') ? 'a' : Link;
+    return <Destination key={key} href={href} aria-label={name} aria-current={active ? 'page' : undefined}
       aria-describedby={tooltipId(name,key)} {...hintFor(name)} className={styles.navLink}>
       <Icon size={19} aria-hidden="true" /><span className={styles.navText}>{name}</span>{tooltip(name,key)}
-    </Link>;
+    </Destination>;
   };
 
   return <div className={styles.shell} data-collapsed={collapsed}>
@@ -117,10 +118,13 @@ export default function WorkspaceShell({ sections, accountLinks, mobileItems, la
         <header><div><p>{label} workspace</p><h2 id="workspace-more-title">More</h2></div>
           <button type="button" onClick={() => menu.current?.close()} aria-label="Close More menu"><X size={22} aria-hidden="true" /></button></header>
         <nav aria-label="More workspace sections">
-          {more.map(({key,href,icon:Icon,name,...item}) => <Link key={key} href={href} onClick={() => menu.current?.close()}
-            aria-current={isActive(pathname,{href,...item}) ? 'page' : undefined}>
-            <Icon size={20} aria-hidden="true" /><span>{name}</span><ChevronRight size={16} aria-hidden="true" />
-          </Link>)}
+          {more.map(({key,href,icon:Icon,name,...item}) => {
+            const Destination = href.startsWith('mailto:') ? 'a' : Link;
+            return <Destination key={key} href={href} onClick={() => menu.current?.close()}
+              aria-current={isActive(pathname,{href,...item}) ? 'page' : undefined}>
+              <Icon size={20} aria-hidden="true" /><span>{name}</span><ChevronRight size={16} aria-hidden="true" />
+            </Destination>;
+          })}
         </nav>
         <button type="button" className={styles.moreSignout} onClick={logout} disabled={leaving}><LogOut size={18} aria-hidden="true" />{leaving ? 'Signing out…' : 'Sign out'}</button>
         {error && <p className={styles.moreError} role="alert">{error}</p>}

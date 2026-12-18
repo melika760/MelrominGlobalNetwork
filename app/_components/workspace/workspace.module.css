@@ -105,3 +105,5 @@
   .shell:has([data-forwarder-chat-active=true]) :is(.topbar,.bottomNav) {display:none;}
   .shell:has([data-forwarder-chat-active=true]) .main {padding-bottom:0;}
 }
+
+.navLink[href^='mailto:'] .navText {white-space:normal;line-height:1.27;}

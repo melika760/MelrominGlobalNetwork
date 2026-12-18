@@ -1,4 +1,6 @@
-import { Building2, FileCheck2, Inbox, LayoutDashboard, MessageSquare, PenLine } from 'lucide-react';
+import { Building2, FileCheck2, Inbox, LayoutDashboard, MessageSquare, Mail } from 'lucide-react';
+
+import { companyUpdateHref, companyUpdateLabel } from '@/app/_utils/companyUpdateRequest';
 
 const root = '/Forwarderdashboard';
 
@@ -8,7 +10,6 @@ export const forwarderRoutes = {
   messages:root + '/chat',
   contracts:root + '/contract',
   profile:root + '/profile',
-  edit:root + '/EditProfile',
 };
 
 export const operations = [
@@ -19,7 +20,7 @@ export const operations = [
 ];
 export const accountLinks = [
   {key:'profile', name:'Company profile', href:forwarderRoutes.profile, icon:Building2},
-  {key:'edit', name:'Edit profile', href:forwarderRoutes.edit, icon:PenLine},
+  {key:'request-company-update', name:companyUpdateLabel, href:companyUpdateHref, icon:Mail, exact:true},
 ];
 
 export const forwarderEnquiryHref = id => forwarderRoutes.enquiries + '?enquiryId=' + encodeURIComponent(id);
