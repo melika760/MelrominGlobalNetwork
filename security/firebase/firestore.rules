@@ -67,7 +67,8 @@ service cloud.firestore {
     function validContract(data, room) {
       return canReadPair(room) && verifiedAttachmentMember(data.chatRoomId, room) &&
         data.keys().hasOnly(["chatRoomId", "contractPath", "finalAmount", "agreedDate", "createdAt",
-          "Commodity", "users", "Status", "userId"]) &&
+          "Commodity", "users", "Status", "userId", "currency"]) &&
+        (!("currency" in data) || data.currency in ["GBP", "EUR", "USD"]) &&
         data.userId == me() && data.createdAt == request.time && data.Status == "Active" &&
         data.finalAmount is number && data.finalAmount > 0 && data.finalAmount <= 1000000000 &&
         data.agreedDate is string && data.agreedDate.matches("^[0-9]{4}-[0-9]{2}-[0-9]{2}$") &&
