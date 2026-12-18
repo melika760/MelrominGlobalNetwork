@@ -1,96 +1,67 @@
-"use client";
-import React, { useEffect, useState } from 'react';
-import { collection, query, where, getDocs } from "firebase/firestore";
-import { getAuth, onAuthStateChanged } from "firebase/auth";
-import { db } from '@/config/firebaseConfig';
-import { Button } from '@/components/ui/button';
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { collection, query, where, getDocsFromServer } from 'firebase/firestore';
+import { auth, db } from '@/config/firebaseConfig';
+import { LockKeyhole, Mail } from 'lucide-react';
 import Link from 'next/link';
-import { LoaderCircleIcon } from 'lucide-react';
+import { companyUpdateHref, companyUpdateLabel } from '@/app/_utils/companyUpdateRequest';
 
-const fetchUserData = async (userId) => {
-  try {
-    const q = query(collection(db, "Forwarders"), where("userId", "==", userId));
-    const querySnapshot = await getDocs(q);
-    if (!querySnapshot.empty) {
-      const userDoc = querySnapshot.docs[0];
-      return { id: userDoc.id, ...userDoc.data() };
-    } else {
-      return null;
-    }
-  } catch (error) {
-    return null;
-  }
-};
-
-const ForwardersProfile = () => {
-    const [userData, setUserData] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState(null);
-    const auth = getAuth();
-  
-    useEffect(() => {
-      const fetchData = () => {
-        onAuthStateChanged(auth, async (user) => {
-          if (user) {
-            const data = await fetchUserData(user.uid);
-            setUserData(data);
-            setLoading(false);
-          } else {
-            setError("No authenticated user found.");
-            setLoading(false);
-          }
-        });
-      };
-      fetchData();
-    }, [auth]);
-  
-    if (loading) return (
-      <div className='flex justify-center items-center h-screen text-blue-950'>
-        <LoaderCircleIcon className='animate-spin h-8 w-8' />
-        <span className='ml-2'>Loading...</span>
-      </div>
-    );
-    
-    if (error) return <p className='text-red-600 text-center'>{error}</p>;
-    if (!userData) return <p className='text-center text-gray-500'>No user data found.</p>;
-  
-    return (
-      <div className='p-4 sm:p-10 max-w-4xl mx-auto'>
-        <h2 className='text-2xl sm:text-3xl font-extrabold text-blue-800 mb-6 text-center'>Your Profile</h2>
-        <div className='grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12'>
-          <div className='bg-white p-6 rounded-lg shadow-md'>
-            <h3 className='text-lg font-semibold'>Company Name:</h3>
-            <p className='text-blue-900 mb-4'>{userData.name}</p>
-            <h3 className='text-lg font-semibold'>Address:</h3>
-            <p className='text-blue-900 mb-4'>{userData.Address}</p>
-            <h3 className='text-lg font-semibold'>Description:</h3>
-            <div className='overflow-auto max-h-32 break-words'>
-              <p className='text-blue-900 mb-4'>{userData.description}</p>
-            </div>
-            <h3 className='text-lg font-semibold'>Experience:</h3>
-            <p className='text-blue-900 mb-4'>{userData.Experience} Years</p>
-            <h3 className='text-lg font-semibold'>Transportation Type:</h3>
-            <ul className='text-blue-900'>
-              {userData.transportationtype.map((item, index) => (
-                <li key={index} className='mt-1'>{item}</li>
-              ))}
-            </ul>
-          </div>
-          <div className='bg-white p-6 rounded-lg shadow-md'>
-            <h3 className='text-lg font-semibold'>Mobile:</h3>
-            <p className='text-blue-900 mb-4'>{userData.Mobile}</p>
-            <h3 className='text-lg font-semibold'>Phone:</h3>
-            <p className='text-blue-900 mb-4'>{userData.Phone}</p>
-            <h3 className='text-lg font-semibold'>Country:</h3>
-            <p className='text-blue-900 mb-4'>{userData.country}</p>
-            <h3 className='text-lg font-semibold mt-6'>Do you want to change your data?</h3>
-            <Link href="/Forwarderdashboard/EditProfile">
-              <Button className='mt-4'>Click here!</Button>
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
+function valueOrDash(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value);
+  return typeof value === 'string' && value.trim() ? value : 'Not provided';
 }
 
-export default ForwardersProfile;
+export default function ForwardersProfile() {
+  const [user] = useAuthState(auth);
+  const [result,setResult] = useState(null);
+  const uid=user?.uid;
+
+  useEffect(()=>{
+    if (!uid) return;
+    let active=true;
+    getDocsFromServer(query(collection(db,'Forwarders'),where('userId','==',uid))).then(snapshot=>{
+      if (!active) return;
+      const first = snapshot.docs.find(record=>record.id===uid) || snapshot.docs[0];
+      setResult({uid,profile:first?.data() ?? null,error:false});
+    },()=>{if(active)setResult({uid,profile:null,error:true});});
+    return ()=>{active=false;};
+  },[uid]);
+
+  const loaded = uid && result?.uid === uid;
+  const company = loaded ? result.profile : null;
+  const services = Array.isArray(company?.transportationtype) ? company.transportationtype.filter(item=>typeof item==='string') : [];
+  const fields = company ? [
+    ['Company name',company.name],['Company registration number',company.Phone],
+    ['Company address',company.Address],['Country',company.country],['Contact number',company.Mobile],
+    ['Years of experience',company.Experience],['Freight services',services.map(item=>item==='Overland Freight'?'Road Freight':item).join(', ')],
+    ['Company description',company.description],
+  ] : [];
+
+  return <div className="mx-auto max-w-5xl p-4 sm:p-10">
+    <header className="mb-5">
+      <h1 className="text-3xl font-extrabold tracking-tight text-[#0b1e36]">Company profile</h1>
+      {company&&<p className="mt-1 text-sm text-[#4c627a]">{valueOrDash(company.name)}</p>}
+    </header>
+
+    {company && <>
+      <section className="mb-5 rounded-xl border border-[#cbdaec] bg-[#eaf3fb] p-4" aria-label="Company information policy">
+        <h2 className="flex items-center gap-2 font-extrabold text-[#173750]"><LockKeyhole size={18} aria-hidden="true" />Company information is read-only</h2>
+        <p className="mb-2 mt-2 max-w-xl text-sm text-[#415c78]">Changes must be reviewed and approved by the Melromin team.</p>
+        <a href={companyUpdateHref} className="inline-flex min-h-11 items-center gap-2 rounded-md font-bold text-[#1743b6] underline underline-offset-4">
+          <Mail size={18} aria-hidden="true" />{companyUpdateLabel}
+        </a>
+      </section>
+      <dl className="grid gap-px overflow-hidden rounded-xl border border-[#dce5f0] bg-[#dce5f0] sm:grid-cols-2" aria-label="Company information">
+        {fields.map(([key,value])=><div key={key} className={key==='Company description'?'min-w-0 bg-white p-4 sm:col-span-2':'min-w-0 bg-white p-4'}>
+          <dt className="text-sm font-bold text-[#4c627a]">{key}</dt>
+          <dd className="mt-1 whitespace-pre-wrap break-words font-bold text-[#0b1e36]">{valueOrDash(value)}</dd>
+        </div>)}
+      </dl>
+    </>}
+    {!loaded && <p role="status">Loading company profile…</p>}
+    {loaded && result.error && <p role="alert">We couldn’t load your company profile. Reload to try again.</p>}
+    {loaded && !result.error && !company && <p>No company profile found. <Link className="text-blue-700 underline" href="/Welcome">Check company setup</Link>.</p>}
+  </div>;
+}

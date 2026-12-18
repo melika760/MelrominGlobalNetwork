@@ -1,7 +1,6 @@
 import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc, writeBatch} from "firebase/firestore";
 import {  db } from "@/config/firebaseConfig";
 import { toast } from 'sonner';
-import { forwarderDirectoryEntry } from "@/app/_utils/forwarderDirectory";
 const addData=async(formData,user)=>{
     return addDoc(collection(db, "ShippingData"), {
         Commodity: formData.Commodity,
@@ -168,39 +167,6 @@ const EditSupplierprofile=async(FormsData,user)=>{
       }
     
 }
-const EditForwarderprofile=async(FormsData,user)=>{
-  try {
-    const q = query(collection(db, "Forwarders"), where("userId", "==", user.uid));
-    const querySnapshot = await getDocs(q);
-
-    if (!querySnapshot.empty) {
-      const userDoc = querySnapshot.docs[0];
-      const docRef = doc(db, "Forwarders", userDoc.id);
-      const profile = {
-        name: FormsData.companyname || "",
-        Address: FormsData.Address || "",
-        country: FormsData.selectedCounty || "",
-        Phone: FormsData.Phone || "",
-        Mobile: FormsData.Mobile || "",
-        transportationtype: FormsData.transportation || [],
-        Experience: FormsData.Ex || "",
-        description: FormsData.des || "",
-        role: "Forwarder",
-      };
-      const batch = writeBatch(db);
-      batch.update(docRef, profile);
-      batch.set(doc(db, "ForwarderDirectory", user.uid), forwarderDirectoryEntry(profile, user.uid));
-      await batch.commit();
-
-      toast("Your profile updated successfully!")
-    } else {
-      console.error("No document found for user ID:", user.uid);
-    }
-  } catch (error) {
-    console.error("Error updating document:", error);
-  }
-
-}
 const fetchQuotes = async (userId) => {
   try {
     const q = query(collection(db, "Quotes"), where("forwarderId", "==", userId));
@@ -222,7 +188,6 @@ export default{
     getForwardersByCountry,
     sendDatastofrwd,
     EditSupplierprofile,
-    EditForwarderprofile,
     fetchQuotes,
     getContracts,
     getUsers,

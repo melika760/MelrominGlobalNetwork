@@ -32,7 +32,10 @@ export default function SignIn() {
         if (!active) return;
         const roles = new Set(docs.docs.map(item => item.data().role));
         if (roles.size === 1 && roles.has('Supplier')) router.replace('/dashboard/profile');
-        else if (roles.size === 1 && roles.has('Forwarder')) router.replace('/Forwarderdashboard/profile');
+        else if (roles.size === 1 && roles.has('Forwarder')) {
+          const canonical = docs.docs.find(record => record.id === user.uid);
+          router.replace(canonical?.data().forwarderCompanySetup === 'pending' ? '/Welcome' : '/Forwarderdashboard/profile');
+        }
         else if (docs.empty) setRouteFailure('User data not found! Contact Melromin support to finish setting up your account.');
         else setRouteFailure('We couldn’t verify your account type. Contact Melromin support for help.');
       } catch {
