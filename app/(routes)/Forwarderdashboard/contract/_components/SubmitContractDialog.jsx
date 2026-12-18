@@ -74,14 +74,16 @@ export default function SubmitContractDialog({dialog,room,uid,onCreated}) {
       <div className={styles.shipmentStrip}><span>Freight enquiry</span><strong>{members?.Commodity || 'Current conversation'}</strong></div>
       <div className={styles.inputs}>
         <label>Agreed amount<input type="text" inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);setIssue('');}} disabled={busy} required /></label>
-        <label>Currency<select value={currency} onChange={e=>{setCurrency(e.target.value);setIssue('');}} disabled={busy} required>
+        <div><label htmlFor="forwarder-contract-currency">Currency</label>
+          <select id="forwarder-contract-currency" value={currency} onChange={e=>{setCurrency(e.target.value);setIssue('');}} disabled={busy} required>
           <option value="">Choose currency</option>
           {currencies.map(([code,name])=><option key={code} value={code}>{name}</option>)}
-        </select></label>
-        <label className={styles.dateInput}>Agreed delivery date<input type="text" inputMode="numeric" autoComplete="off" maxLength={10}
+          </select></div>
+        <div className={styles.dateInput}><label htmlFor="forwarder-contract-date">Agreed delivery date</label>
+          <input id="forwarder-contract-date" type="text" inputMode="numeric" autoComplete="off" maxLength={10}
           placeholder="DD/MM/YYYY" aria-describedby="forwarder-contract-date-help" value={date}
           onChange={e=>{setDate(formatUKDateInput(e.target.value));setIssue('');}} disabled={busy} required />
-          <span id="forwarder-contract-date-help">DD/MM/YYYY, for example 18/01/2027</span></label>
+          <span id="forwarder-contract-date-help">DD/MM/YYYY, for example 18/01/2027</span></div>
       </div>
       <div className={styles.upload}>
         <FileImage size={23} aria-hidden="true"/>
