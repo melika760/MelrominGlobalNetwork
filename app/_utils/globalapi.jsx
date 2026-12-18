@@ -1,6 +1,5 @@
 import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc, writeBatch} from "firebase/firestore";
 import {  db } from "@/config/firebaseConfig";
-import { toast } from 'sonner';
 const addData=async(formData,user)=>{
     return addDoc(collection(db, "ShippingData"), {
         Commodity: formData.Commodity,
@@ -82,18 +81,18 @@ const getContracts=async(user)=>{
 const UpdatingInquieries = async (formData, user, inquiryId) => {
   if (!user?.uid || !inquiryId) return false;
   try {
-    await updateDoc(doc(db, "ShippingData", inquiryId), {
+    const fields = {
       Commodity: formData.Commodity, VolumeWeight: formData.VolumeWeight,
       Dimenssion: formData.Dimenssion, Temprature: formData.Temprature,
       GrossWeight: formData.GrossWeight, HsCode: formData.HS, Special: formData.Special,
       Note: formData.Note, origin: formData.selectedCounty, destination: formData.destination,
       date: formData.date, transportation: formData.transportation,
       Switch: formData.Switch, transit: formData.transit,
-    });
-    toast("Your enquiry was updated.");
+    };
+    const patch = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+    if (Object.keys(patch).length) await updateDoc(doc(db, "ShippingData", inquiryId), patch);
     return true;
   } catch {
-    toast("Could not update this enquiry. Please try again.");
     return false;
   }
 };
@@ -135,9 +134,9 @@ const sendDatastofrwd=async(forwarder,user,inquiery)=>{
             forwarderUid: forwarder.userId,
         });
         await batch.commit();
-        toast("Your data sent to forwarder successfully!");
-    } catch (error) {
-        console.log(error);
+        return true;
+    } catch {
+        return false;
     }
 }
 const fetchQuotes = async (userId) => {
