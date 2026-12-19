@@ -15,7 +15,11 @@ async function make(name,role,setup,anon=false) {
   connectFirestoreEmulator(db,'127.0.0.1',8180);
   const a={app,db,email:name+'@example.test'};apps.push(a);
   if(!anon) a.uid=(await createUserWithEmailAndPassword(auth,a.email,'LocalFixtureOnly!26')).user.uid;
-  if(role) await setDoc(d(a,'users'),{userId:a.uid,role,email:a.email,...(setup?{forwarderCompanySetup:setup}:{})});
+  if(role) {
+    const data={userId:a.uid,role,email:a.email};
+    if(setup) await setDoc(d(a,'users'),{...data,[role==='Supplier'?'supplierCompanySetup':'forwarderCompanySetup']:setup});
+    else await adminSeed('users',a.uid,data); // Model pre-policy roles unavailable to new signups.
+  }
   return a;
 }
 const company=uid=>({userId:uid,role:'Forwarder',name:'Synthetic Freight Ltd',Phone:'01230',Mobile:'+447700900123',Address:'Test dock',country:null,Experience:'12',description:'Synthetic demonstration company',transportationtype:['Overland Freight']});
@@ -52,16 +56,16 @@ async function adminSeed(coll,id,data){
   await deny(deleteDoc(d(f,'Forwarders')));
   await deny(updateDoc(d(f,'users'),{forwarderCompanySetup:'pending'}));
   await deny(setDoc(d(f,'Forwarders','alternate-id'),c));
-  const supplier=await make('supplier','Supplier');
+  const supplier=await make('supplier','Supplier','pending');
   const supplierBad=await make('supplier-cannot-self-enrol');
   await deny(setDoc(d(supplierBad,'users'),{userId:supplierBad.uid,role:'Supplier',email:supplierBad.email,forwarderCompanySetup:'pending'}));
   assert.deepEqual((await getDoc(d(supplier,'ForwarderDirectory',f.uid))).data(),m);
   await deny(getDoc(d(supplier,'Forwarders',f.uid)));
   await deny(updateDoc(d(supplier,'Forwarders',f.uid),{name:'No'}));
   await deny(updateDoc(d(supplier,'users'),{role:'Forwarder',forwarderCompanySetup:'pending'}));
-  await setDoc(d(supplier,'Suppliers'),{userId:supplier.uid,role:'Supplier',name:'Old company'});
-  await updateDoc(d(supplier,'Suppliers'),{name:'Permitted Supplier change'});
-  assert.equal((await getDoc(d(supplier,'Suppliers'))).data().name,'Permitted Supplier change');
+  await adminSeed('Suppliers',supplier.uid,{userId:supplier.uid,role:'Supplier',name:'Existing company'});
+  await deny(updateDoc(d(supplier,'Suppliers'),{name:'Not permitted'}));
+  assert.equal((await getDoc(d(supplier,'Suppliers'))).data().name,'Existing company');
   const anon=await make('anonymous',null,null,true);
   await deny(getDoc(d(anon,'Forwarders',f.uid)));
   await deny(updateDoc(d(anon,'Forwarders',f.uid),{name:'No'}));
@@ -112,5 +116,5 @@ async function adminSeed(coll,id,data){
   await deny(updateDoc(d(roster[0].owner,'forwarderOnboardingBlocked'),{verifiedLegacyProfileOwner:true}));
   await deny(setDoc(d(anon,'ForwarderDirectory','unmatched-legacy-role'),{name:'Not permitted'}));
   console.log('PASS legacy matrix: 5 original profiles accessible only to their owners, 2 older role IDs, 1 directory entry; edits, deletion and repeated setup denied');
-  console.log('PASS Firestore staging: atomic first setup, exact projection, eight immutable fields, no reopening/duplicate/delete, role/owner/anonymous controls, legacy/orphan protection, reviewed incomplete accounts and unchanged Supplier edits');
+  console.log('PASS Firestore staging: atomic first setup, exact projection, eight immutable fields, no reopening/duplicate/delete, role/owner/anonymous controls, legacy/orphan protection, reviewed incomplete accounts and Supplier read-only policy');
 }finally{await Promise.all(apps.map(async({db,app})=>{await terminate(db);await deleteApp(app);}));}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -56,7 +56,7 @@ export default function SignUp() {
       if (auth.currentUser?.uid !== account.uid) throw new Error('Registration session changed.');
       await setDoc(doc(db, 'users', account.uid), {
         role: account.role, email: account.email, userId: account.uid,
-        ...(account.role === 'Forwarder' ? {forwarderCompanySetup:'pending'} : {}),
+        ...(account.role === 'Forwarder' ? {forwarderCompanySetup:'pending'} : {supplierCompanySetup:'pending'}),
       });
       setrole(account.role);
       router.replace('/Welcome');

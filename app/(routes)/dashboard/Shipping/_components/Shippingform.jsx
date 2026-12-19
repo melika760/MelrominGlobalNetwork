@@ -1,259 +1,297 @@
-"use client"
-import { Input } from '@/components/ui/input'
-import React,{useState} from 'react'
-import { Countries } from '@/app/constants/constants'
-import {
-  Command,
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
- 
-} from "@/components/ui/command"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { Button } from '@/components/ui/button'
-import { ChevronsUpDown, LoaderPinwheel } from 'lucide-react'
-import { format } from "date-fns"
-import { Calendar as CalendarIcon } from "lucide-react"
- 
-import { cn } from "@/lib/utils"
-import { Calendar } from "@/components/ui/calendar"
-import { Label } from "@/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import useInputs from '@/app/_components/_hooks/use-inputs'
+'use client';
 
-const Shippingform = ({onAdd,loading}) => {
-  const {value:Commodity,ValueIsvalid:CommodityIsvalid, hasError:CommodityHasError,Changehandler:CommodityChange,Blurhandler:CommodityBlur}=useInputs(value=>value.trim()!=="");
-  const {value:VolumeWeight,ValueIsvalid:VolumeWeightIsvalid, hasError:VolumeWeightHasError,Changehandler:VolumeWeightChange,Blurhandler:VolumeWeightBlur}=useInputs(value=>value.trim()!==""); 
-  const {value:Dimenssion,ValueIsvalid:DimenssionIsvalid, hasError:DimenssionHasError,Changehandler:DimenssionChange,Blurhandler:DimenssionBlur}=useInputs(value=>value.trim()!=="");
-  const {value:Temprature ,ValueIsvalid:TempratureIsvalid, hasError:TempratureHasError,Changehandler:TempratureChange,Blurhandler:TempratureBlur}=useInputs(value=>value.trim()!=="");
-  const {value:GrossWeight,ValueIsvalid:GrossWeightIsvalid, hasError:GrossWeightHasError,Changehandler:GrossWeightChange,Blurhandler:GrossWeightBlur}=useInputs(value=>value.trim()!=="");
-  const {value:HS,ValueIsvalid:HSIsvalid, hasError:HSHasError,Changehandler:HSChange,Blurhandler:HSBlur}=useInputs(value=>value.trim()!=="");
-  const {value:Special,ValueIsvalid:SpecialIsvalid, hasError:SpecialHasError,Changehandler:SpecialChange,Blurhandler:SpecialBlur}=useInputs(value=>value.trim()!=="");
-  const {value:Note,ValueIsvalid:NoteIsvalid, hasError:NoteHasError,Changehandler:NoteChange,Blurhandler:NoteBlur}=useInputs(value=>value.trim()!=="");
-  const [selectedCounty, setSelectedCountry] = useState(null);
-    const[destination,setdestination]=useState(null)
-    const[open,setopen]=useState(false)
-    const[open2,setopen2]=useState(false)
-    const[transportation,settransportation]=useState("Air")
-    const[Switch,setSwitch]=useState("No")
-    const[transit,settransit]=useState("No")
-    const[date,setDate]=useState(Date())
-const ShppingformSubmit=(event)=>{
-  event.preventDefault();
+import { useEffect, useId, useRef, useState } from 'react';
+import { enGB } from 'date-fns/locale';
+import { ArrowLeft, ArrowRight, ArrowRightLeft, CalendarDays, Check, ChevronDown, ClipboardCheck, Globe2, LoaderCircle, Package, Plane, Route, Ship, TrainFront, Truck } from 'lucide-react';
+import { Countries } from '@/app/constants/constants';
+import { Calendar } from '@/components/ui/calendar';
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { cargoFields, deliveryFields, enquiryPayload, enquiryValueLabel, formErrors, formatDateInput, initialEnquiry, modes, parseDateInput, routeRequired } from './enquiryFormData';
+import styles from './shippingForm.module.css';
 
-onAdd({
-  Commodity,
-  VolumeWeight,
-  Dimenssion,
-  Temprature,
-  GrossWeight,
-  HS,
-  Special,
-  Note,
-  selectedCounty,
-  destination,
-  date,
-  transportation,
-  Switch,
-  transit
-})
+const steps = [
+  { title: 'Route', headline: 'Where is it going?', intro: 'Choose the country of origin and the destination for this shipment.', icon: Route },
+  { title: 'Cargo', headline: 'What are you shipping?', intro: 'Describe the goods, their dimensions and how they need to be handled.', icon: Package },
+  { title: 'Transport', headline: 'How should it travel?', intro: 'Choose the freight mode and any switch or transit requirements.', icon: Truck },
+  { title: 'Delivery', headline: 'When is it needed?', intro: 'Add a delivery date and anything else the forwarder should know.', icon: CalendarDays },
+  { title: 'Review', headline: 'Review your enquiry', intro: 'Check the details before you submit.', icon: ClipboardCheck },
+];
+const modeIcons = { Air: Plane, Sea: Ship, Rail: TrainFront, Overland: Truck };
+const dateErrorIdSuffix = '-date-error';
+
+function Country({ name, label, value, onChange, required, error }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const hasValue = typeof value === 'string' && !!value.trim();
+  const display = hasValue ? Countries.find(item => item.value === value)?.label || value : 'Choose a country';
+  return <div className={styles.field}>
+    <label htmlFor={id}>{label} <span id={id + '-requirement'} className={styles.optional}>{required ? 'Required' : 'Optional'}</span></label>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button type="button" id={id} name={name} className={styles.country} aria-label={`${label}: ${display}`}
+          data-invalid={error ? true : undefined} aria-describedby={id + '-requirement' + (error ? ' ' + id + '-error' : '')}>
+          <Globe2 size={17} aria-hidden="true" /><span data-empty={!hasValue}>{display}</span><ChevronDown size={16} aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className={styles.countryMenu} aria-label={`Choose ${label.toLowerCase()} country`}
+        onFocusOutside={() => setOpen(false)}>
+        <Command label={`Search ${label.toLowerCase()} countries`} loop>
+          <CommandInput placeholder="Search countries…" autoComplete="off" />
+          <CommandList>
+            <CommandEmpty>No countries found.</CommandEmpty>
+            {hasValue && <CommandItem value="Clear selection" onSelect={() => {onChange(null); setOpen(false);}}>Clear selection</CommandItem>}
+            {Countries.map(({ label: itemLabel, value: itemValue }) => <CommandItem key={itemValue} value={itemValue}
+              onSelect={() => {onChange(itemValue); setOpen(false);}}>
+              <span>{itemLabel}</span>{value === itemValue && <Check size={15} aria-label="Current selection" />}
+            </CommandItem>)}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+    {error && <p className={styles.fieldError} id={id + '-error'} role="alert">{error}</p>}
+  </div>;
 }
-    return (
-      <div className='md:p-12 p-4'>
-        <h2 className='text-blue-950 font-bold text-xl mb-8'>Inquiery Form</h2>
-        <form className='grid md:grid-cols-2 grid-cols-1 gap-6' onSubmit={ShppingformSubmit}>
-  <div>
-  <div className='flex flex-col'>
-      <label className='mb-2'>Origin:</label>
-    <Popover open={open} onOpenChange={setopen}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              role="combobox"
-              aria-expanded={open}
-              className="md:w-[520px] w-[200px] justify-between text-gray-500"
-            >
-              {selectedCounty
-                ? Countries.find((country) => country.value === selectedCounty)?.label
-                : "Select Country..."}
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="md:w-[520px] w-[200px] p-0">
-          <Command>
-      <CommandInput placeholder="Type a command or search..." />
-      <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
-        <CommandGroup heading="Countries">
-          {Countries.map(country=>(
-            <CommandItem key={country.label} value={country.value} onSelect={(currentValue) => {
-              setSelectedCountry(currentValue === selectedCounty ? "" : currentValue)
-              setopen(false)
-            }}>{country.value}</CommandItem>
-          ))}
-          
-         
-        </CommandGroup>
-      
-      </CommandList>
-    </Command>
-          </PopoverContent>
-        </Popover>
-      </div>
-      <div className='flex flex-col mt-5 mb-5'>
-      <label className='mb-2'>Destination:</label>
-    <Popover open={open2} onOpenChange={setopen2}>
-          <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              role="combobox"
-              aria-expanded={open2}
-              className="md:w-[520px] w-[200px] justify-between text-gray-500"
-            >
-              {destination
-                ? Countries.find((country) => country.value === destination)?.label
-                : "Select Country..."}
-              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="md:w-[520px] w-[200px] p-0">
-          <Command>
-      <CommandInput placeholder="Type a command or search..." />
-      <CommandList>
-        <CommandEmpty>No results found.</CommandEmpty>
-        <CommandGroup heading="Countries">
-          {Countries.map(country=>(
-            <CommandItem key={country.label} value={country.value} onSelect={(currentValue) => {
-              setdestination(currentValue === destination ? "" : currentValue)
-              setopen2(false)
-            }}>{country.value}</CommandItem>
-          ))}
-          
-         
-        </CommandGroup>
-      
-      </CommandList>
-    </Command>
-          </PopoverContent>
-        </Popover>
-      </div>
-      <label htmlFor='Commodity'>Commodity:<Input type="text" className={`${CommodityHasError && "border-red-500"} mt-2 mb-5`} value={Commodity} onChange={CommodityChange} onBlur={CommodityBlur}/></label>
-      {CommodityHasError && <p className='text-red-500 font-sm mb-5'>Enter your Commodity.</p>}
-      <label htmlFor='VolumeWeight'>Volume Weight:
-        <Input type="text" className={`${VolumeWeightHasError && "border-red-500"} mt-2 mb-5`} value={VolumeWeight} onChange={VolumeWeightChange} onBlur={VolumeWeightBlur}/></label>
-      {VolumeWeightHasError && <p className='text-red-500 font-sm mb-5'>Enterv Volume Weight.</p>}
-      <label htmlFor='Dimenssion'>Dimenssion:<Input type="text" className={`${DimenssionHasError && "border-red-500"} mt-2 mb-5`} value={Dimenssion} onChange={DimenssionChange} onBlur={DimenssionBlur}/></label>
-      {DimenssionHasError && <p className='text-red-500 font-sm mb-5'>Enter Dimenssion.</p>}
-      <div>
-        <label htmlFor='TransportationType'>Transportation type:</label>
-        <RadioGroup defaultValue="Air" onValueChange={settransportation}>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="Air" id="Air" />
-    <Label htmlFor="Air">Air Freight</Label>
-  </div>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="Sea" id="Sea" />
-    <Label htmlFor="Sea">Sea Freight</Label>
-  </div>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="Rail" id="Rail" />
-    <Label htmlFor="Rail">Rail Freight</Label>
-  </div>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="Overland" id="Overland" />
-    <Label htmlFor="Overland">Overland Freight</Label>
-  </div>
-</RadioGroup>
 
+function Field({ name, label, placeholder, value, onChange, onBlur, error, multiline, required }) {
+  const id = useId();
+  const Element = multiline ? 'textarea' : 'input';
+  return <div className={styles.field}>
+    <label htmlFor={id}>{label}</label>
+    <Element id={id} name={name} placeholder={placeholder} value={value} onChange={onChange} onBlur={onBlur}
+      aria-invalid={error ? true : undefined} aria-describedby={error ? id + '-error' : undefined}
+      {...(multiline ? {rows: 3} : {type: 'text'})} required={required} />
+    {error && <p className={styles.fieldError} id={id + '-error'} role="alert">{error}</p>}
+  </div>;
+}
 
-      </div>
-  </div>
-  <div className='flex-1 md:ml-8'>
-  <label>Temprature control:
-    <Input type="text" className={`${TempratureHasError && "border-red-500"} mt-2 mb-5`} value={Temprature} onChange={TempratureChange} onBlur={TempratureBlur}/></label>
-  {TempratureHasError && <p className='text-red-500 font-sm mb-5'>Enter Temprature control.</p>}
-
-  <label>Gross Weight:
-    <Input type="text" className={`${GrossWeightHasError && "border-red-500"} mt-2 mb-5`} value={GrossWeight} onChange={GrossWeightChange} onBlur={GrossWeightBlur}/></label>
-  {GrossWeightHasError && <p className='text-red-500 font-sm mb-5'>Enter Gross weight.</p>}
-  <label>HS code:<Input type="text" className={`${HSHasError && "border-red-500"} mt-2 mb-5`} value={HS} onChange={HSChange} onBlur={HSBlur}/></label>
-  {HSHasError && <p className='text-red-500 font-sm mb-5'>Enter your HS Code.</p>}
-  <label>Special condition:<Input type="text" className={`${SpecialHasError && "border-red-500"} mt-2 mb-5`} value={Special} onChange={SpecialChange} onBlur={SpecialBlur}/></label>
-  {SpecialHasError && <p className='text-red-500 font-sm mb-5'>Enter any special condition,if there isn&apos;t enter N/A.</p>}
-  <div className='flex flex-col mt-5 mb-8'>
-  <label>Delivery date:</label>
-  <Popover>
+function DateField({ value, onChange, onBlur, error, preserved }) {
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const iso = parseDateInput(value);
+  const selected = iso ? new Date(iso + 'T12:00:00') : undefined;
+  return <div className={styles.field}>
+    <label htmlFor={id}>Delivery date <span className={styles.optional}>Optional</span></label>
+    <div className={styles.dateControl}>
+      <input id={id} name="date" type="text" inputMode="numeric" placeholder="DD/MM/YYYY" autoComplete="off" value={value}
+        onChange={e => onChange(e.target.value)} onBlur={() => {onChange(formatDateInput(value)); onBlur();}}
+        aria-invalid={error ? true : undefined} aria-describedby={id + (error ? dateErrorIdSuffix : '-date-help')} />
+      <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant={"outline"}
-            className={cn(
-              "w-full justify-start text-left font-normal",
-              !date && "text-muted-foreground"
-            )}
-          >
-            <CalendarIcon className="mr-2 h-4 w-4" />
-            {date ? format(date, "PPP") : <span>Pick a date</span>}
-          </Button>
+          <button type="button" className={styles.iconButton} aria-label="Open delivery calendar"><CalendarDays size={19} aria-hidden="true" /></button>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0">
-          <Calendar
-            mode="single"
-            selected={date}
-            onSelect={setDate}
-            autoFocus
-          />
+        <PopoverContent align="end" sideOffset={6} className={styles.dateMenu} aria-label="Delivery date calendar">
+          <Calendar mode="single" selected={selected} defaultMonth={selected} locale={enGB} showOutsideDays={false} autoFocus
+            onSelect={date => {
+              const label = date ? [date.getDate(), date.getMonth() + 1, date.getFullYear()].map(number => String(number).padStart(2, '0')).join('/') : '';
+              onChange(label);
+              setOpen(false);
+            }} />
         </PopoverContent>
       </Popover>
-    <div className='mt-8 mb-5 flex flex-row gap-12 justify-between'>
-        <div><p>Switch:</p>
-        <RadioGroup defaultValue="No" onValueChange={setSwitch}>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="Yes" id="withSwitch" />
-    <Label htmlFor="withSwitch">Yes</Label>
-  </div>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="No" id="WithoutSwitch" />
-    <Label htmlFor="WithoutSwitch">No</Label>
-  </div></RadioGroup></div>
-
-  <div className='ml-20'><p>Transit:</p>
-        <RadioGroup defaultValue="No" onValueChange={settransit}>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="Yes" id="Transit" />
-    <Label htmlFor="Transit">Yes</Label>
-  </div>
-  <div className="flex items-center space-x-2 p-3">
-    <RadioGroupItem value="No" id="Withouttransit" />
-    <Label htmlFor="Withouttransit">No</Label>
-  </div></RadioGroup></div>  
-  
     </div>
-    <div className='mt-5'>
-<label htmlFor="Note" className="block text-md "> Notes: </label>
-
-<textarea
-  id="Inquery"
-  className={`${NoteHasError && "border-red-500"} mt-2 w-full rounded-lg border border-gray-300 align-top shadow-sm sm:text-sm p-2`} value={Note} onChange={NoteChange} onBlur={NoteBlur}
-  rows="4"
-  placeholder="Enter additional notes about your inquery!"
-></textarea>
-{NoteHasError && <p className='text-red-500 font-sm '>Enter any additional notes,if there isn&apos;t enter N/A.</p>}
-</div>
-  </div>
-  
-  </div>
-        </form>
-        <Button type="submit" className="md:w-[400px] w-[280px] md:float-right  mr-12" disabled={!(CommodityIsvalid && VolumeWeightIsvalid && DimenssionIsvalid && TempratureIsvalid && GrossWeightIsvalid && HSIsvalid && SpecialIsvalid && NoteIsvalid)}  onClick={ShppingformSubmit}>
-          {loading? <LoaderPinwheel className='animate-spin'/>:"Submit"}</Button>
-      </div>
-    )
+    {error
+      ? <p className={styles.fieldError} id={id + dateErrorIdSuffix} role="alert">{error}</p>
+      : <p className={styles.hint} id={id + '-date-help'}>{preserved
+        ? 'The saved date is in an older format and will be kept unless you enter a new date.'
+        : 'Use DD/MM/YYYY, or choose a day in the calendar.'}</p>}
+  </div>;
 }
 
-export default Shippingform
+function TransportModes({ value, onChange }) {
+  return <fieldset className={styles.group}>
+    <legend>Freight mode</legend>
+    <div className={styles.modes}>
+      {modes.map(({ label, value: item }) => {
+        const Icon = modeIcons[item];
+        return <label key={item} className={styles.mode}>
+          <input type="radio" name="transportation" value={item} checked={item === value} onChange={() => onChange(item)} />
+          <span className={styles.modeIcon}><Icon size={18} aria-hidden="true" /></span>
+          <strong>{label}</strong><span className={styles.mark} aria-hidden="true"><Check size={12} /></span>
+        </label>;
+      })}
+    </div>
+    {value && !modes.some(option => option.value === value) && <p className={styles.hint}>Existing mode: {enquiryValueLabel(value)}. Choose an option above to replace it.</p>}
+  </fieldset>;
+}
+
+function YesNo({ name, label, value, onChange, hintId }) {
+  return <fieldset className={styles.group} aria-describedby={hintId}>
+    <legend>{label}</legend>
+    <div className={styles.binary}>
+      {['No', 'Yes'].map(item => <label key={item} className={styles.binaryChoice}>
+        <input type="radio" name={name} checked={value === item} value={item} onChange={() => onChange(item)} />
+        <span>{item}</span>
+      </label>)}
+    </div>
+    {value && !['No','Yes'].includes(value) && <p className={styles.hint}>Existing selection: {enquiryValueLabel(value)}.</p>}
+  </fieldset>;
+}
+
+function Review({ values, onStep, legacyDate }) {
+  const sections = [
+    [['Origin', values.selectedCounty], ['Destination', values.destination]],
+    cargoFields.map(({ name, label }) => [label, values[name]]),
+    [
+      ['Freight mode', modes.find(mode => mode.value === values.transportation)?.label ?? values.transportation],
+      ['Switch', values.Switch], ['Transit', values.transit],
+    ],
+    [['Delivery date', legacyDate ? 'Existing date retained' : formatDateInput(values.date)],
+      ...deliveryFields.map(({ name, label }) => [label, values[name]])],
+  ];
+  return <div className={styles.review}>
+    {sections.map((rows, index) => <section className={styles.reviewSection} key={steps[index].title} aria-label={steps[index].title + ' summary'}>
+      <header><h3>{steps[index].title}</h3>
+        <button type="button" className={styles.edit} onClick={() => onStep(index)} aria-label={`Edit ${steps[index].title.toLowerCase()}`}>Edit</button>
+      </header>
+      <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{enquiryValueLabel(value)}</dd></div>)}</dl>
+    </section>)}
+  </div>;
+}
+
+export default function Shippingform({ onAdd, loading, initialValues, mode = 'create', onCancel, error }) {
+  const editing = mode === 'edit';
+  const [initial] = useState(() => initialEnquiry(initialValues));
+  const [values, setValues] = useState(initial);
+  const [step, setStep] = useState(0);
+  const [reached, setReached] = useState(0);
+  const [attempted, setAttempted] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const pending = useRef(false);
+  const focus = useRef(null);
+  const title = useRef(null);
+  const form = useRef(null);
+  const id = useId();
+  const working = Boolean(loading || busy);
+  const current = steps[step];
+  const Icon = current.icon;
+  const unchangedLegacy = editing ? initial : undefined;
+  const errors = formErrors(step, values, unchangedLegacy);
+  const legacyDate = Boolean(initialValues?.date && !initial.date && !values.date);
+
+  function focusField(name) {
+    form.current?.elements.namedItem(name)?.focus?.();
+  }
+
+  useEffect(() => {
+    if (focus.current === 'heading') title.current?.focus();
+    else if (focus.current) focusField(focus.current);
+    focus.current = null;
+  }, [step]);
+
+  function update(name, value) {
+    setValues(previous => ({ ...previous, [name]: value }));
+    if (saveError) setSaveError('');
+  }
+
+  function touch(name) {
+    setAttempted(previous => previous[name] ? previous : { ...previous, [name]: true });
+  }
+
+  function go(next, focusTarget = 'heading') {
+    if (next === step || working || pending.current) return;
+    focus.current = focusTarget;
+    setStep(next);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (working || pending.current) return;
+    const badFields = Object.keys(errors);
+    if (badFields.length) {
+      setAttempted(previous => ({ ...previous, ...Object.fromEntries(badFields.map(name => [name,true])) }));
+      focusField(badFields[0]);
+      return;
+    }
+    if (step < steps.length - 1) {
+      setReached(previous => Math.max(previous, step + 1));
+      go(step + 1);
+      return;
+    }
+    for (const previous of [0, 1, 3]) {
+      const invalid = Object.keys(formErrors(previous, values, unchangedLegacy));
+      if (invalid.length) {
+        setAttempted(old => ({ ...old, ...Object.fromEntries(invalid.map(name => [name,true])) }));
+        go(previous, invalid[0]);
+        return;
+      }
+    }
+    pending.current = true;
+    setBusy(true);
+    setSaveError('');
+    try {
+      const result = await onAdd(enquiryPayload(values, initialValues, initial));
+      if (result === false) setSaveError('We couldn’t save this enquiry. Your entries are still here. Please try again.');
+    } catch {
+      setSaveError('We couldn’t save this enquiry. Your entries are still here. Please try again.');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  function showField(field, multiline = false) {
+    return <Field key={field.name} {...field} value={values[field.name]} onChange={e => update(field.name, e.target.value)}
+      onBlur={() => touch(field.name)} error={attempted[field.name] ? errors[field.name] : undefined} multiline={multiline}
+      required={!editing || Boolean(initial[field.name].trim()) || values[field.name] !== initial[field.name]} />;
+  }
+
+  return <section className={styles.builder} aria-labelledby={id + '-builder-title'}>
+    <header className={styles.topline}>
+      <div><p className={styles.kicker}><span /> Enquiry builder</p><h2 id={id + '-builder-title'}>{editing ? 'Edit freight enquiry' : 'New freight enquiry'}</h2></div>
+      <span className={styles.stepCount} aria-hidden="true">Step {step + 1} of {steps.length}</span>
+    </header>
+    <nav aria-label="Enquiry steps" className={styles.progress}>
+      <ol>{steps.map(({ title }, index) => <li key={title} data-current={index === step} data-complete={index < step}>
+        <button type="button" aria-current={index === step ? 'step' : undefined} aria-label={`Step ${index + 1}: ${title}`}
+          onClick={() => go(index)} disabled={working || index > reached}>
+          <span className={styles.number} aria-hidden="true">{index < step ? <Check size={13} /> : String(index + 1).padStart(2,'0')}</span>
+          <span>{title}</span>
+        </button>
+      </li>)}</ol>
+    </nav>
+
+    <form onSubmit={submit} noValidate ref={form} className={styles.form} aria-busy={working}>
+      <header className={styles.heading}>
+        <span className={styles.headingIcon}><Icon size={22} aria-hidden="true" /></span>
+        <div><h3 tabIndex={-1} ref={title}>{current.headline}</h3><p>{current.intro}</p></div>
+      </header>
+      {step === 0 && <div className={styles.routeForm}>
+        <Country name="selectedCounty" label="Origin" value={values.selectedCounty} onChange={value => update('selectedCounty', value)}
+          required={routeRequired('selectedCounty', values, unchangedLegacy)} error={attempted.selectedCounty ? errors.selectedCounty : undefined} />
+        <ArrowRightLeft size={17} className={styles.routeIcon} aria-hidden="true" />
+        <Country name="destination" label="Destination" value={values.destination} onChange={value => update('destination', value)}
+          required={routeRequired('destination', values, unchangedLegacy)} error={attempted.destination ? errors.destination : undefined} />
+      </div>}
+      {step === 1 && <div className={styles.grid}>{cargoFields.map(field => showField(field))}</div>}
+      {step === 2 && <div className={styles.stack}>
+        <TransportModes value={values.transportation} onChange={value => update('transportation', value)} />
+        <div className={styles.stack}>
+          <p className={styles.hint} id={id + '-transport-help'}>If you select Yes, add the details in Notes so your forwarder knows what to arrange.</p>
+          <div className={styles.grid}>
+            <YesNo label="Switch" name="Switch" value={values.Switch} onChange={value => update('Switch', value)} hintId={id + '-transport-help'} />
+            <YesNo label="Transit" name="transit" value={values.transit} onChange={value => update('transit', value)} hintId={id + '-transport-help'} />
+          </div>
+        </div>
+      </div>}
+      {step === 3 && <div className={styles.stack}>
+        <DateField value={values.date} onChange={value => update('date', value)} onBlur={() => touch('date')}
+          error={attempted.date ? errors.date : undefined} preserved={legacyDate} />
+        {deliveryFields.map(field => showField(field, true))}
+      </div>}
+      {step === 4 && <Review values={values} onStep={go} legacyDate={legacyDate} />}
+      {step === steps.length - 1 && (error || saveError) && <p className={styles.saveError} role="alert">{error || saveError}</p>}
+      <div className={styles.actions}>
+        {onCancel && <button type="button" className={styles.cancel} disabled={working} onClick={onCancel}>Cancel</button>}
+        {step > 0 && <button type="button" className={styles.back} disabled={working} onClick={() => go(step - 1)}>
+          <ArrowLeft size={16} aria-hidden="true" /> Back
+        </button>}
+        <button type="submit" className={styles.primary} disabled={working}>
+          {working ? 'Saving…' : step < steps.length - 1 ? 'Continue' : editing ? 'Save changes' : 'Submit enquiry'}
+          {working ? <LoaderCircle size={17} className={styles.spinner} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
+        </button>
+      </div>
+    </form>
+  </section>;
+}

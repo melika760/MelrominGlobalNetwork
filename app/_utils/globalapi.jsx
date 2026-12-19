@@ -1,6 +1,8 @@
-import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc, writeBatch} from "firebase/firestore";
+import { addDoc, collection, getDocs, query, updateDoc, where, doc, getDoc} from "firebase/firestore";
 import {  db } from "@/config/firebaseConfig";
-import { toast } from 'sonner';
+import { createSupplierEnquirySharing } from './supplierEnquirySharing.mjs';
+
+const { getSharedRecipientsForEnquiry, sendDatastofrwd } = createSupplierEnquirySharing(db);
 const addData=async(formData,user)=>{
     return addDoc(collection(db, "ShippingData"), {
         Commodity: formData.Commodity,
@@ -82,18 +84,18 @@ const getContracts=async(user)=>{
 const UpdatingInquieries = async (formData, user, inquiryId) => {
   if (!user?.uid || !inquiryId) return false;
   try {
-    await updateDoc(doc(db, "ShippingData", inquiryId), {
+    const fields = {
       Commodity: formData.Commodity, VolumeWeight: formData.VolumeWeight,
       Dimenssion: formData.Dimenssion, Temprature: formData.Temprature,
       GrossWeight: formData.GrossWeight, HsCode: formData.HS, Special: formData.Special,
       Note: formData.Note, origin: formData.selectedCounty, destination: formData.destination,
       date: formData.date, transportation: formData.transportation,
       Switch: formData.Switch, transit: formData.transit,
-    });
-    toast("Your enquiry was updated.");
+    };
+    const patch = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
+    if (Object.keys(patch).length) await updateDoc(doc(db, "ShippingData", inquiryId), patch);
     return true;
   } catch {
-    toast("Could not update this enquiry. Please try again.");
     return false;
   }
 };
@@ -120,53 +122,6 @@ const getForwardersByCountry = async (country, transportation) => {
         throw error;
     }
 };
-const sendDatastofrwd=async(forwarder,user,inquiery)=>{
-    try {
-        const quote = doc(collection(db, "Quotes"));
-        const batch = writeBatch(db);
-        batch.set(quote, {
-            ...inquiery,
-            SupplierId: user.uid,
-            forwarderId: forwarder.userId,
-            forwarderName: forwarder.name,
-        });
-        batch.set(doc(db, "quoteAccess", quote.id), {
-            supplierUid: user.uid,
-            forwarderUid: forwarder.userId,
-        });
-        await batch.commit();
-        toast("Your data sent to forwarder successfully!");
-    } catch (error) {
-        console.log(error);
-    }
-}
-const EditSupplierprofile=async(FormsData,user)=>{
-    try {
-        const q = query(collection(db, "Suppliers"), where("userId", "==", user.uid));
-        const querySnapshot = await getDocs(q);
-    
-        if (!querySnapshot.empty) {
-          const userDoc = querySnapshot.docs[0];
-          const docRef = doc(db, "Suppliers", userDoc.id);
-          await updateDoc(docRef, {
-            name: FormsData.companyname || "", 
-            Address: FormsData.Address || "",
-            country: FormsData.selectedCounty || "",
-            Phone: FormsData.Phone || "",
-            Mobile: FormsData.Mobile || "",
-            transportationtype: FormsData.transportation || [],
-            role: "Supplier",
-          });
-    
-          toast("Your profile updated successfully!")
-        } else {
-          console.error("No document found for user ID:", user.uid);
-        }
-      } catch (error) {
-        console.error("Error updating document:", error);
-      }
-    
-}
 const fetchQuotes = async (userId) => {
   try {
     const q = query(collection(db, "Quotes"), where("forwarderId", "==", userId));
@@ -186,8 +141,8 @@ export default{
     getDatas,
     UpdatingInquieries,
     getForwardersByCountry,
+    getSharedRecipientsForEnquiry,
     sendDatastofrwd,
-    EditSupplierprofile,
     fetchQuotes,
     getContracts,
     getUsers,

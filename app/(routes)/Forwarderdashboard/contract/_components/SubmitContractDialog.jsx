@@ -14,7 +14,8 @@ const currencies=[
   ['GBP','British pound (GBP)'],['EUR','Euro (EUR)'],['USD','US dollar (USD)'],
 ];
 
-export default function SubmitContractDialog({dialog,room,uid,onCreated}) {
+export default function SubmitContractDialog({dialog,room,uid,onCreated,role='Forwarder'}) {
+  const supplier=role==='Supplier';
   const [file,setFile]=useState(null),[preview,setPreview]=useState('');
   const [amount,setAmount]=useState(''),[currency,setCurrency]=useState(''),[date,setDate]=useState('');
   const [progress,setProgress]=useState(0),[busy,setBusy]=useState(false),[issue,setIssue]=useState('');
@@ -47,7 +48,7 @@ export default function SubmitContractDialog({dialog,room,uid,onCreated}) {
     if(!agreedDate) {
       setIssue('Enter a valid agreed delivery date in DD/MM/YYYY format.');return;
     }
-    if(!members?.Supplier || members.userfwd!==uid || !members.Commodity) {
+    if(!members?.Supplier || !members.userfwd || (supplier ? members.Supplier : members.userfwd)!==uid || !room.users?.includes(uid) || !members.Commodity) {
       setIssue('This conversation cannot submit a contract.');return;
     }
     busyRef.current=true;setBusy(true);setIssue('');
@@ -77,7 +78,7 @@ export default function SubmitContractDialog({dialog,room,uid,onCreated}) {
         <div><label htmlFor="forwarder-contract-currency">Currency</label>
           <select id="forwarder-contract-currency" value={currency} onChange={e=>{setCurrency(e.target.value);setIssue('');}} disabled={busy} required>
           <option value="">Choose currency</option>
-          {currencies.map(([code,name])=><option key={code} value={code}>{name}</option>)}
+          {currencies.map(([code,name])=><option key={code} value={code}>{supplier ? code : name}</option>)}
           </select></div>
         <div className={styles.dateInput}><label htmlFor="forwarder-contract-date">Agreed delivery date</label>
           <input id="forwarder-contract-date" type="text" inputMode="numeric" autoComplete="off" maxLength={10}

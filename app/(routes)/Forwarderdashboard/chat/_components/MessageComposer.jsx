@@ -8,6 +8,7 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '@/config/firebaseConfig';
 import { uploadPrivateImage } from '@/app/_utils/private-files';
 import { forwarderContractHref } from '../../_components/workspaceRoutes';
+import { supplierContractHref } from '../../../dashboard/_components/workspaceRoutes';
 import SubmitContractDialog from '../../contract/_components/SubmitContractDialog';
 import styles from '../messages.module.css';
 
@@ -71,11 +72,13 @@ function AttachmentDialog({ dialog, title, onComplete, uid, room }) {
   </dialog>;
 }
 
-export default function MessageComposer({room,uid,text,setText,image,setImage,sending,onSend,onFocus,onBlur,issue}) {
+export default function MessageComposer({room,uid,text,setText,image,setImage,sending,onSend,onFocus,onBlur,issue,role = 'Forwarder'}) {
   const [contract,setContract]=useState(undefined);
   const [emoji,setEmoji]=useState(false);
   const imageDialog=useRef(null),contractDialog=useRef(null),input=useRef(null);
   const id=room.id;
+  const messageId=role==='Supplier'?'supplier-message':'forwarder-message';
+  const contractHref=role==='Supplier'?supplierContractHref:forwarderContractHref;
   useEffect(()=>{
     let current=true;
     // Participant-only contract lookup; do not query by an unscoped room ID.
@@ -89,7 +92,7 @@ export default function MessageComposer({room,uid,text,setText,image,setImage,se
     <div className={styles.composerActions}>
       {image && <div className={styles.attached}><ImagePlus size={16} aria-hidden="true" />Image attached
         <button type="button" onClick={()=>setImage(null)} aria-label="Remove draft attachment" disabled={sending}><X size={16} aria-hidden="true" /></button></div>}
-      {contract ? <Link className={styles.contractAction} href={forwarderContractHref(contract)}>
+      {contract ? <Link className={styles.contractAction} href={contractHref(contract)}>
         <FileCheck2 size={16} aria-hidden="true" />View contracts
       </Link> : <button type="button" className={styles.contractAction} disabled={contract===undefined||sending}
         onClick={()=>{setEmoji(false);contractDialog.current?.showModal();}}>
@@ -104,8 +107,8 @@ export default function MessageComposer({room,uid,text,setText,image,setImage,se
         <button type="button" className={styles.icon} aria-label="Choose emoji" title="Choose emoji" aria-expanded={emoji}
           onClick={()=>setEmoji(value=>!value)} disabled={sending}><Smile size={19} aria-hidden="true" /></button>
       </div>
-      <label className="sr-only" htmlFor="forwarder-message">Message</label>
-      <textarea id="forwarder-message" ref={input} rows={1} maxLength={4000} placeholder="Write a message…" value={text} readOnly={sending}
+      <label className="sr-only" htmlFor={messageId}>Message</label>
+      <textarea id={messageId} ref={input} rows={1} maxLength={4000} placeholder="Write a message…" value={text} readOnly={sending}
         onChange={event=>setText(event.target.value)} onFocus={()=>{setEmoji(false);onFocus();}} onBlur={onBlur}
         onKeyDown={event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();onSend();}}} />
       <button type="submit" aria-label="Send message" title="Send message" className={styles.send} disabled={sending || (!text.trim()&&!image)}>
@@ -117,6 +120,6 @@ export default function MessageComposer({room,uid,text,setText,image,setImage,se
         onEmojiClick={item=>{setText(value=>(value+item.emoji).slice(0,4000));setEmoji(false);input.current?.focus();}} />
     </div>}
     <AttachmentDialog dialog={imageDialog} title="Attach an image" uid={uid} room={room} onComplete={setImage} />
-    <SubmitContractDialog dialog={contractDialog} uid={uid} room={room} onCreated={setContract} />
+    <SubmitContractDialog dialog={contractDialog} uid={uid} room={room} onCreated={setContract} role={role} />
   </div>;
 }

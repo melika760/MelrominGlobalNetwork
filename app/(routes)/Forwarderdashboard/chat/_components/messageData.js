@@ -14,13 +14,32 @@ export function subscribeMessages(roomId,onMessages,onError) {
     snapshot => onMessages(snapshot.docs.map(message => ({...message.data(),id:message.id}))),onError);
 }
 
-export async function findEnquiry(room,uid) {
+export function supplierForwarderId(room, uid) {
+  const peer = room?.usersData?.userfwd;
+  const users = room?.users;
+  return room?.usersData?.Supplier === uid && roomIdIsValid(uid) && roomIdIsValid(peer) && peer !== uid &&
+    Array.isArray(users) && users.length === 2 && users.includes(uid) && users.includes(peer) ? peer : null;
+}
+
+export async function readForwarderCompanyName(peer) {
+  if (!roomIdIsValid(peer)) return null;
+  const record = await getDocFromServer(doc(db, 'ForwarderDirectory', peer));
+  if (!record.exists()) return null;
+  const { userId, name } = record.data();
+  return userId === peer && typeof name === 'string' && name.trim() ? name.trim() : null;
+}
+
+export async function findEnquiry(room,uid,role = 'Forwarder') {
   if (!roomIdIsValid(room.quoteId) || !room.users?.includes(uid)) return null;
+  const peer = role === 'Supplier' ? supplierForwarderId(room,uid) : null;
+  if (role === 'Supplier' && !peer) return null;
   const found = await getDocFromServer(doc(db,'Quotes',room.quoteId));
   if (!found.exists()) return null;
   const values = found.data();
-  return values.forwarderId === uid && values.SupplierId === room.usersData?.Supplier
-    ? {...values,id:found.id} : null;
+  const authorised = role === 'Supplier'
+    ? values.SupplierId === uid && values.forwarderId === peer
+    : values.forwarderId === uid && values.SupplierId === room.usersData?.Supplier;
+  return authorised ? {...values,id:found.id} : null;
 }
 
 export function saveMessage(roomId,uid,content,image) {

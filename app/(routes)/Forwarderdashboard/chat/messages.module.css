@@ -27,6 +27,7 @@
 .threadHeader>div {min-width:0;}
 .threadHeader h2 {font-size:1.03rem;font-weight:800;line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere;}
 .threadHeader p {color:#4c6784;font-size:.74rem;margin:.18rem 0 0;}
+.page[data-supplier-chat-active=true] .threadHeader p {overflow-wrap:anywhere;}
 .mobileBack,.unavailableBack {display:none;}
 .shipment {position:relative;z-index:1;background:#eaf3fb;border-bottom:1px solid #d6e6f3;color:#173750;}
 .shipment summary {list-style:none;cursor:pointer;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;align-items:center;
@@ -141,13 +142,13 @@
 .contractAction:hover:not(:disabled) {background:#eaf3ff;}
 .contractAction:disabled {opacity:.62;cursor:wait;}
 @media(max-width:760px) {
-  .page[data-forwarder-chat-active=true] {padding:0;}
-  .page[data-forwarder-chat-active=true] .split {height:100dvh;min-height:0;border:0;border-radius:0;}
-  .page[data-forwarder-chat-active=true] .threadHeader {padding-top:max(.36rem,env(safe-area-inset-top));padding-left:max(.35rem,env(safe-area-inset-left));}
-  .page[data-forwarder-chat-active=true] .composer {padding-bottom:max(.39rem,env(safe-area-inset-bottom));
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true]) {padding:0;}
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true]) .split {height:100dvh;min-height:0;border:0;border-radius:0;}
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true]) .threadHeader {padding-top:max(.36rem,env(safe-area-inset-top));padding-left:max(.35rem,env(safe-area-inset-left));}
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true]) .composer {padding-bottom:max(.39rem,env(safe-area-inset-bottom));
     padding-inline:max(.4rem,env(safe-area-inset-left)) max(.4rem,env(safe-area-inset-right));}
-  .page[data-forwarder-chat-active=true][data-keyboard=true] .split {height:var(--chat-visible-height);}
-  .page[data-forwarder-chat-active=true][data-keyboard=true] .threadHeader {padding-top:.27rem;}
-  .page[data-forwarder-chat-active=true][data-keyboard=true] .composer {padding-bottom:.35rem;}
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true])[data-keyboard=true] .split {height:var(--chat-visible-height);}
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true])[data-keyboard=true] .threadHeader {padding-top:.27rem;}
+  .page:is([data-forwarder-chat-active=true],[data-supplier-chat-active=true])[data-keyboard=true] .composer {padding-bottom:.35rem;}
   .contractAction {min-height:40px;}
 }
